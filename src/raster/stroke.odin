@@ -225,6 +225,32 @@ blend_mask :: proc(dst: Pixels, m: Mask, r: Rect, color: u32) {
 	}
 }
 
+// Draws a filled ellipse into the mask; returns the touched box.
+mask_ellipse_filled :: proc(m: Mask, center, radii: [2]f32) -> Rect {
+	if radii[0] <= 0 || radii[1] <= 0 {
+		return {}
+	}
+	bounds := mask_bounds(
+		m,
+		center[0] - radii[0],
+		center[1] - radii[1],
+		center[0] + radii[0],
+		center[1] + radii[1],
+	)
+	if rect_empty(bounds) {
+		return bounds
+	}
+	for y in bounds.y ..< bounds.y + bounds.h {
+		py := (f32(y) + 0.5 - center[1]) / radii[1]
+		for x in bounds.x ..< bounds.x + bounds.w {
+			px := (f32(x) + 0.5 - center[0]) / radii[0]
+			d := (math.sqrt(px * px + py * py) - 1) * min(radii[0], radii[1])
+			mask_put(m, x, y, edge_coverage(d))
+		}
+	}
+	return bounds
+}
+
 // Clears the mask inside r.
 mask_clear :: proc(m: Mask, r: Rect) {
 	clipped := rect_intersect(Rect{0, 0, m.width, m.height}, r)

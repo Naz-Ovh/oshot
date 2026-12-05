@@ -66,3 +66,25 @@ composite_rect :: proc(dst: Pixels, layer: Pixels, r: Rect) {
 		}
 	}
 }
+
+// blit_over composites a standalone premultiplied bitmap into dst at (x, y).
+blit_over :: proc(dst: Pixels, x, y: i32, src: Pixels) {
+	clip := rect_intersect(
+		rect_intersect(pixels_bounds(dst), pixels_bounds(src)),
+		Rect{x, y, src.width, src.height},
+	)
+	if rect_empty(clip) {
+		return
+	}
+	for row in 0 ..< clip.h {
+		dst_row := dst.data[i64(clip.y + row) * i64(dst.stride) + i64(clip.x):][:clip.w]
+		src_row := src.data[i64(clip.y - y + row) * i64(src.stride) + i64(clip.x - x):][:clip.w]
+		for i in 0 ..< len(dst_row) {
+			s := src_row[i]
+			if s >> 24 == 0 {
+				continue
+			}
+			dst_row[i] = over(dst_row[i], s)
+		}
+	}
+}
