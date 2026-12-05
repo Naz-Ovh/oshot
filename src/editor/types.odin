@@ -1,6 +1,7 @@
 package editor
 
 import "../raster"
+import "base:runtime"
 
 MAX_SCREENS :: 16
 
@@ -98,21 +99,55 @@ Drag :: struct {
 
 // State holds the whole editor view; the backend owns one instance.
 State :: struct {
-	image:        raster.Pixels, // the capture, read-only
-	screens:      [MAX_SCREENS]raster.Rect, // monitor slices in capture pixels
-	screen_count: int,
-	ui_scale:     f32, // capture pixels per logical pixel
-	selection:    raster.Rect, // empty = none
-	drag:         Drag,
-	pointer:      Point,
-	cursor:       Cursor,
-	border:       i32,
-	handle_size:  i32,
-	hit_radius:   i32,
+	image:            raster.Pixels, // the capture, read-only
+	screens:          [MAX_SCREENS]raster.Rect, // monitor slices in capture pixels
+	screen_count:     int,
+	ui_scale:         f32, // capture pixels per logical pixel
+	selection:        raster.Rect, // empty = none
+	drag:             Drag,
+	pointer:          Point,
+	cursor:           Cursor,
+	border:           i32,
+	handle_size:      i32,
+	hit_radius:       i32,
+
+	// Annotation state.
+	shapes:           [dynamic]Shape, // append-only; index is Shape_Id
+	points:           [dynamic]Point, // flat pen/marker points
+	mask:             raster.Mask, // image-sized, zeroed
+	layer:            raster.Pixels, // image-sized, premultiplied, zeroed
+	tool:             Tool,
+	style:            Style,
+	selected:         Shape_Id, // or NO_SHAPE
+	drawing:          Shape_Known, // the live shape being dragged
+	shape_dragging:   bool, // Select tool moving a shape
+	shape_drag_start: Point,
+	handoff_previous: raster.Rect, // previous live-shape bounds during a drag
+	point_last:       Point, // last pen/marker point
+	point_has_last:   bool,
+	undo_stack:       [dynamic]Edit,
+	redo_stack:       [dynamic]Edit,
+}
+
+// Shape_Known is the in-progress drawing: a kind plus the points captured so far.
+Shape_Known :: struct {
+	kind:  Tool, // Rectangle..Marker, never Select
+	a:     Point,
+	b:     Point,
+	first: u32, // first point index for pen/marker
+	count: u32,
 }
 
 // Prepares a state over image; screens are the monitor slices.
-init :: proc(s: ^State, image: raster.Pixels, screens: []raster.Rect, ui_scale: f32) {
+init :: proc(
+	s: ^State,
+	image: raster.Pixels,
+	screens: []raster.Rect,
+	ui_scale: f32,
+	allocator := context.allocator,
+) -> (
+	err: runtime.Allocator_Error,
+) {
 	s^ = {}
 	s.image = image
 	s.screen_count = min(len(screens), MAX_SCREENS)
@@ -127,6 +162,9 @@ init :: proc(s: ^State, image: raster.Pixels, screens: []raster.Rect, ui_scale: 
 	s.handle_size = ui_size(8, ui_scale)
 	s.hit_radius = ui_size(10, ui_scale)
 	s.cursor = .Crosshair
+	s.selected = NO_SHAPE
+	shapes_init(s, allocator) or_return
+	return nil
 }
 
 // Rounds a logical size into capture pixels, never below 1.
@@ -134,3 +172,21 @@ ui_size :: proc "contextless" (logical: f32, ui_scale: f32) -> i32 {
 	value := i32(logical * ui_scale + 0.5)
 	return max(value, 1)
 }
+
+// PALETTE lists the toolbar colors in order; the first is the default.
+PALETTE := [8]u32 {
+	0xFFE5_3935, // red
+	0xFFFB_8C00, // orange
+	0xFFFD_D835, // yellow
+	0xFF43_A047, // green
+	0xFF1E_88E5, // blue
+	0xFF8E_24AA, // purple
+	0xFF00_0000, // black
+	0xFFFF_FFFF, // white
+}
+
+// WIDTHS lists the stroke widths in logical pixels.
+WIDTHS := [5]f32{2, 4, 6, 10, 16}
+
+// DEFAULT_WIDTH_INDEX selects the 4-pixel width by default.
+DEFAULT_WIDTH_INDEX :: 1

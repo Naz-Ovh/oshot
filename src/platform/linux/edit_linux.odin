@@ -77,7 +77,10 @@ edit :: proc() -> int {
 	}
 
 	state: editor.State
-	editor.init(&state, image, slices, header.scale)
+	if init_err := editor.init(&state, image, slices, header.scale, allocator); init_err != nil {
+		fmt.eprintln("oshot: edit: out of memory")
+		return 4
+	}
 
 	inp: Input
 	if inp_err := input_init(&inp); inp_err != nil {

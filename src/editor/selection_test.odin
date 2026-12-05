@@ -3,18 +3,17 @@ package editor
 import "../raster"
 import "core:testing"
 
-// Builds a state over a w*h image with one screen covering it.
-test_state :: proc(w, h: i32) -> (s: State, data: []u32) {
-	data = make([]u32, int(w) * int(h))
+// Builds a state over a w*h image with one screen covering it; buffers use the temp allocator.
+test_state :: proc(w, h: i32) -> (s: State) {
+	data, _ := make([]u32, int(w) * int(h), context.temp_allocator)
 	img := raster.Pixels{data, w, h, w}
-	init(&s, img, []raster.Rect{{0, 0, w, h}}, 1)
-	return s, data
+	init(&s, img, []raster.Rect{{0, 0, w, h}}, 1, context.temp_allocator)
+	return s
 }
 
 @(test)
 test_hit_test :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.selection = raster.Rect{20, 20, 40, 40}
 	testing.expect_value(t, hit_test(&s, {20, 20}), Handle.NW)
 	testing.expect_value(t, hit_test(&s, {60, 20}), Handle.NE)
@@ -51,7 +50,7 @@ test_create_selection_directions :: proc(t: ^testing.T) {
 		{3, {70, 70}, {50, 50, 20, 20}}, // down-right
 	}
 	for c in cases {
-		s, data := test_state(100, 100)
+		s := test_state(100, 100)
 		s.drag = Drag {
 			active    = true,
 			handle    = .None,
@@ -61,14 +60,12 @@ test_create_selection_directions :: proc(t: ^testing.T) {
 		s.pointer = c.end
 		drag_update(&s)
 		testing.expect_value(t, s.selection, c.want)
-		delete(data)
 	}
 }
 
 @(test)
 test_create_selection_clamps_to_image :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.drag = Drag {
 		active = true,
 		handle = .None,
@@ -81,8 +78,7 @@ test_create_selection_clamps_to_image :: proc(t: ^testing.T) {
 
 @(test)
 test_move_clamps :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.selection = raster.Rect{40, 40, 20, 20}
 	s.drag = Drag {
 		active    = true,
@@ -97,8 +93,7 @@ test_move_clamps :: proc(t: ^testing.T) {
 
 @(test)
 test_move_clamps_bottom :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.selection = raster.Rect{40, 40, 20, 20}
 	s.drag = Drag {
 		active    = true,
@@ -113,8 +108,7 @@ test_move_clamps_bottom :: proc(t: ^testing.T) {
 
 @(test)
 test_resize_handle_flips :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.selection = raster.Rect{40, 40, 20, 20}
 	s.drag = Drag {
 		active    = true,
@@ -146,7 +140,7 @@ test_resize_each_handle :: proc(t: ^testing.T) {
 		{.SW, 10, 90, {10, 40, 50, 50}},
 	}
 	for c in cases {
-		s, data := test_state(100, 100)
+		s := test_state(100, 100)
 		s.selection = base
 		s.drag = Drag {
 			active    = true,
@@ -157,14 +151,12 @@ test_resize_each_handle :: proc(t: ^testing.T) {
 		s.pointer = {f32(c.x), f32(c.y)}
 		drag_update(&s)
 		testing.expectf(t, s.selection == c.want, "handle %v: got %v", c.h, s.selection)
-		delete(data)
 	}
 }
 
 @(test)
 test_small_release_clears :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.selection = raster.Rect{10, 10, 1, 40}
 	// A release without an active drag leaves the selection alone.
 	pointer_button(&s, {pos = {10, 10}, pressed = false})
@@ -184,8 +176,7 @@ test_small_release_clears :: proc(t: ^testing.T) {
 
 @(test)
 test_arrow_keys :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.selection = raster.Rect{40, 40, 20, 20}
 	move_selection(&s, 1, 0)
 	testing.expect_value(t, s.selection.x, i32(41))
@@ -198,8 +189,7 @@ test_arrow_keys :: proc(t: ^testing.T) {
 
 @(test)
 test_dirty_creating_selection :: proc(t: ^testing.T) {
-	s, data := test_state(100, 100)
-	defer delete(data)
+	s := test_state(100, 100)
 	s.drag = Drag {
 		active = true,
 		handle = .None,
@@ -213,8 +203,7 @@ test_dirty_creating_selection :: proc(t: ^testing.T) {
 
 @(test)
 test_dirty_moving_selection :: proc(t: ^testing.T) {
-	s, data := test_state(200, 200)
-	defer delete(data)
+	s := test_state(200, 200)
 	s.selection = raster.Rect{80, 80, 40, 40}
 	s.drag = Drag {
 		active    = true,

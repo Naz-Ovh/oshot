@@ -3,9 +3,9 @@ package editor
 import "../raster"
 
 DIM_AMOUNT :: 100 // out of 255
-BORDER_COLOR :: 0xFFFFFFFF
-HANDLE_COLOR :: 0xFFFFFFFF
-HANDLE_EDGE :: 0xFF000000
+BORDER_COLOR :: 0xFFFF_FFFF
+HANDLE_COLOR :: 0xFFFF_FFFF
+HANDLE_EDGE :: 0xFF00_0000
 
 // Draws the editor view of area (capture pixels) into target, whose top-left is at origin in capture pixels.
 render :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, area: raster.Rect) {
@@ -19,6 +19,19 @@ render :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, area: raster.Re
 	// Copy the capture for the same region.
 	source := raster.Rect{local.x + origin[0], local.y + origin[1], local.w, local.h}
 	raster.copy_rect(target, local.x, local.y, s.image, source)
+
+	// Composite the annotation layer, including the live shape if one is being drawn.
+	live_bounds: raster.Rect
+	if s.drawing.kind != .Select {
+		live_bounds = grow_ui(s, live_shape_bounds(s))
+		live: Shape = live_shape(s)
+		draw_shape_value(s, &live, s.layer, {0, 0}, live_bounds)
+	}
+	raster.composite_rect(target, s.layer, local)
+	if !raster.rect_empty(live_bounds) {
+		// Restore the layer to committed-only so the next screen and export are clean.
+		rebuild_layer(s, live_bounds)
+	}
 
 	// Dim everything outside the selection.
 	sel := raster.Rect {
@@ -34,6 +47,52 @@ render :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, area: raster.Re
 	}
 
 	draw_selection(s, target, origin)
+	draw_selected_box(s, target, origin)
+	draw_toolbar(s, target, origin)
+}
+
+// Returns a Shape value for the live drawing.
+@(private)
+live_shape :: proc(s: ^State) -> Shape {
+	k := s.drawing
+	shape := Shape {
+		style = s.style,
+		alive = true,
+	}
+	switch k.kind {
+	case .Rectangle:
+		shape.kind = Rect_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Ellipse:
+		shape.kind = Ellipse_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Line:
+		shape.kind = Line_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Arrow:
+		shape.kind = Arrow_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Pen:
+		shape.kind = Pen_Shape {
+			first = k.first,
+			count = k.count,
+		}
+	case .Marker:
+		shape.kind = Marker_Shape {
+			first = k.first,
+			count = k.count,
+		}
+	case .Select:
+	}
+	return shape
 }
 
 // Dims the four bands of area that lie outside sel (all in target pixels).
@@ -75,7 +134,6 @@ draw_selection :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		s.selection.w,
 		s.selection.h,
 	}
-	// Border drawn just outside the selection edge.
 	outer := raster.Rect{sel.x - b, sel.y - b, sel.w + 2 * b, sel.h + 2 * b}
 	raster.stroke_rect(target, outer, b, BORDER_COLOR)
 
@@ -89,14 +147,29 @@ draw_selection :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	for yi in 0 ..< 3 {
 		for xi in 0 ..< 3 {
 			if xi == 1 && yi == 1 {
-				continue // no center handle
+				continue
 			}
-			// Edge midpoints and corners only.
-			cx := xs[xi]
-			cy := ys[yi]
-			box := raster.Rect{cx - half, cy - half, h, h}
+			box := raster.Rect{xs[xi] - half, ys[yi] - half, h, h}
 			raster.fill_rect(target, box, HANDLE_COLOR)
 			raster.stroke_rect(target, box, 1, HANDLE_EDGE)
 		}
 	}
+}
+
+// Draws a dashed box around the selected shape.
+draw_selected_box :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
+	if s.selected == NO_SHAPE {
+		return
+	}
+	bounds := shape_bounds(s, s.selected)
+	if raster.rect_empty(bounds) {
+		return
+	}
+	local := raster.Rect {
+		bounds.x - origin[0] - 2,
+		bounds.y - origin[1] - 2,
+		bounds.w + 4,
+		bounds.h + 4,
+	}
+	dashed_rect(target, local, 1, BORDER_COLOR)
 }

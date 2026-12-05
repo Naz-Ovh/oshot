@@ -36,3 +36,29 @@ else; then `oshot` exits.
 `~/Pictures/Screenshots`; set `save_dir` in the settings file to use another
 folder. Files are named `Screenshot_YYYY-MM-DD_HH-MM-SS.png` in local time; a
 second image saved in the same second gets `_2`, then `_3`.
+
+## Annotating
+
+The toolbar appears under the selection. Pick a tool, a color and a width there,
+or use the keys below. Shift while dragging a line or arrow snaps it to 45°
+steps; Shift while dragging a rectangle or ellipse keeps it square or round.
+
+| Key | Tool |
+| --- | --- |
+| `V` | select and move shapes |
+| `R` | rectangle |
+| `E` | ellipse |
+| `L` | line |
+| `A` | arrow |
+| `P` | pen (freehand) |
+| `M` | marker (translucent highlight) |
+| `[` / `]` | thinner / thicker stroke |
+| `1`–`8` | palette colors |
+| `Delete` / `Backspace` | delete the selected shape |
+| `Ctrl+Z` | undo |
+| `Ctrl+Shift+Z` or `Ctrl+Y` | redo |
+
+With the Select tool, click a shape to select it, drag it to move it, and press
+Delete to remove it. Changing a color or width while a shape is selected
+restyles it. Copy and save include the annotations; the dim, border, handles and
+toolbar are never exported.

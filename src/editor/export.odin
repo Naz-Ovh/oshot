@@ -47,13 +47,17 @@ export_png :: proc(
 	defer delete(img.pixels)
 	for y in 0 ..< clipped.h {
 		row := s.image.data[i64(clipped.y + y) * i64(s.image.stride) + i64(clipped.x):][:clipped.w]
-		for px in row {
+		layer_row := s.layer.data[i64(clipped.y + y) * i64(s.layer.stride) +
+		i64(clipped.x):][:clipped.w]
+		for px, i in row {
+			// Composite the premultiplied annotation layer over the opaque capture.
+			rgb := raster.over(px, layer_row[i])
 			append(
 				&img.pixels,
-				byte((px >> 16) & 0xFF),
-				byte((px >> 8) & 0xFF),
-				byte(px & 0xFF),
-				byte((px >> 24) & 0xFF),
+				byte((rgb >> 16) & 0xFF),
+				byte((rgb >> 8) & 0xFF),
+				byte(rgb & 0xFF),
+				byte((rgb >> 24) & 0xFF),
 			) or_return
 		}
 	}
@@ -69,5 +73,9 @@ export_png :: proc(
 		delete(out)
 		return nil, save_err
 	}
-	return out[:], nil
+	// Return an exact-size slice so the caller frees it with a matching delete.
+	result := make([]byte, len(out), allocator) or_return
+	copy(result, out[:])
+	delete(out)
+	return result, nil
 }

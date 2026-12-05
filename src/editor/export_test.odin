@@ -8,9 +8,8 @@ import "core:testing"
 
 @(test)
 test_export_no_leak :: proc(t: ^testing.T) {
-	s, img := test_state(3, 2)
-	defer delete(img)
-	img[0] = 0xFF11_2233
+	s := test_state(3, 2)
+	s.image.data[0] = 0xFF11_2233
 
 	track: mem.Tracking_Allocator
 	mem.tracking_allocator_init(&track, context.allocator)
@@ -27,15 +26,14 @@ test_export_no_leak :: proc(t: ^testing.T) {
 
 @(test)
 test_export_round_trip :: proc(t: ^testing.T) {
-	s, img := test_state(3, 2)
-	defer delete(img)
+	s := test_state(3, 2)
 	// Distinct pixels to check conversion: R, G, B, A.
-	img[0] = 0xFF11_2233
-	img[1] = 0xFF44_5566
-	img[2] = 0xFF77_8899
-	img[3] = 0xFFAA_BBCC
-	img[4] = 0xFFDD_EE00
-	img[5] = 0xFF01_0203
+	s.image.data[0] = 0xFF11_2233
+	s.image.data[1] = 0xFF44_5566
+	s.image.data[2] = 0xFF77_8899
+	s.image.data[3] = 0xFFAA_BBCC
+	s.image.data[4] = 0xFFDD_EE00
+	s.image.data[5] = 0xFF01_0203
 
 	bytes, err := export_png(&s, raster.Rect{0, 0, 3, 2})
 	testing.expect(t, err == nil)
@@ -56,8 +54,33 @@ test_export_round_trip :: proc(t: ^testing.T) {
 
 @(test)
 test_export_empty_rect :: proc(t: ^testing.T) {
-	s, img := test_state(4, 4)
-	defer delete(img)
+	s := test_state(4, 4)
 	_, err := export_png(&s, raster.Rect{10, 10, 5, 5})
 	testing.expect(t, err == Save_Error.Empty_Rect)
+}
+
+@(test)
+test_export_includes_shapes :: proc(t: ^testing.T) {
+	s := test_state(40, 40)
+	// A red line across the middle, drawn into the layer.
+	append(
+		&s.shapes,
+		Shape {
+			kind = Line_Shape{a = {2, 20}, b = {38, 20}},
+			style = Style{color = 0xFFFF_0000, width = 4},
+			alive = true,
+		},
+	)
+	add_to_layer(&s, Shape_Id(0))
+	bytes, err := export_png(&s, raster.Rect{0, 0, 40, 40})
+	testing.expect(t, err == nil)
+	defer delete(bytes)
+	decoded := png.load_from_bytes(bytes) or_else nil
+	if testing.expect(t, decoded != nil) {
+		// The middle pixel is red (the line), not the black capture.
+		mid := (20 * 40 + 20) * 4
+		testing.expect(t, decoded.pixels[mid] > 0xC0)
+		testing.expect_value(t, decoded.pixels[mid + 1], u8(0))
+		image.destroy(decoded)
+	}
 }

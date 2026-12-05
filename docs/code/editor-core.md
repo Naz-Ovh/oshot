@@ -59,3 +59,31 @@ The core is shared by every OS backend. It reports what it wants through
 `Update_Result` (dirty area, cursor, finish) and the backend acts on it. This
 keeps the core pure and testable without a compositor, and lets a new OS be
 added by writing one backend.
+
+## Shapes, the layer and the mask
+
+Annotations are `Shape` values in one append-only `State.shapes` list; a shape's
+index is its stable `Shape_Id`, so deleting sets `alive = false` instead of
+shrinking the list, and undo can bring it back. Pen and marker points live in one
+flat `State.points` list that each shape refers to by `first` and `count`.
+
+Every alive shape is also drawn into `State.layer`, a premultiplied 0xAARRGGBB
+image the size of the capture. `render` composites the layer over the capture
+before drawing the UI. When a shape is finished it is drawn straight into the
+layer; when shapes move, restyle, delete, undo or redo, `rebuild_layer` clears
+and redraws only the union of the old and new bounds.
+
+Anti-aliased shapes never touch the layer directly. Each primitive
+(capsule, rectangle outline, ellipse outline, filled triangle) writes coverage
+into `State.mask`, taking the maximum with what is already there. This stops the
+overlapping segments of one stroke from doubling their alpha. One `blend_mask`
+then blends the accumulated coverage with the shape's premultiplied color and
+clears the mask. The mask and layer are allocated once for the session, so
+drawing allocates nothing.
+
+## History
+
+`State.undo_stack` and `State.redo_stack` hold compact `Edit` records: add,
+delete, move and restyle. A new edit clears the redo stack. A move is recorded
+once when the drag is released, not on each motion event. Undo and redo apply the
+record and rebuild the layer over the affected bounds, returning them as damage.
