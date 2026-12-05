@@ -35,3 +35,4 @@ The file is UTF-8 text with one `key = value` per line.
 | Key | Type | Default | Valid when |
 | --- | --- | --- | --- |
 | `hotkey` | GTK accelerator string | `<Shift><Super>s` | 1–64 bytes, printable ASCII (0x21–0x7E), no spaces |
+| `save_dir` | absolute path | empty (`~/Pictures/Screenshots`) | empty, or starts with `/`, at most 4096 bytes, no newline or NUL |

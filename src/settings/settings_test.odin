@@ -210,8 +210,54 @@ test_format_exact_output :: proc(t: ^testing.T) {
 	text, err := format(s)
 	defer delete(text)
 	testing.expect(t, err == nil)
-	expected := "# Oshot settings. One \"key = value\" per line.\n\n# Global shortcut that starts a screenshot, as a GTK accelerator.\nhotkey = <Shift><Super>s\n"
+	expected := "# Oshot settings. One \"key = value\" per line.\n\n# Global shortcut that starts a screenshot, as a GTK accelerator.\nhotkey = <Shift><Super>s\n\n# Folder for saved screenshots. Empty means ~/Pictures/Screenshots.\nsave_dir = \n"
 	testing.expect_value(t, text, expected)
+}
+
+@(test)
+test_parse_save_dir :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	s, line, err := parse("save_dir = /home/user/Pictures\n")
+	defer destroy(&s)
+	testing.expect(t, err == nil)
+	testing.expect_value(t, line, 0)
+	testing.expect_value(t, s.save_dir, "/home/user/Pictures")
+}
+
+@(test)
+test_parse_save_dir_relative_rejected :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	s, line, err := parse("save_dir = relative/path\n")
+	defer destroy(&s)
+	testing.expect(t, err == Settings_Error.Bad_Save_Dir)
+	testing.expect_value(t, line, 1)
+	testing.expect_value(t, s.save_dir, "")
+}
+
+@(test)
+test_save_dir_round_trip :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	original, _, load_err := parse("save_dir = /tmp/shots\n")
+	defer destroy(&original)
+	testing.expect(t, load_err == nil)
+
+	text, format_err := format(original)
+	defer delete(text)
+	testing.expect(t, format_err == nil)
+
+	round_tripped, _, rt_err := parse(text)
+	defer destroy(&round_tripped)
+	testing.expect(t, rt_err == nil)
+	testing.expect_value(t, round_tripped.save_dir, "/tmp/shots")
 }
 
 @(test)
