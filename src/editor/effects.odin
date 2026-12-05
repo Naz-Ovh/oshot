@@ -127,6 +127,26 @@ ensure_blur_scratch :: proc(s: ^State, r: raster.Rect, radius: i32) -> []u32 {
 	return s.blur_scratch
 }
 
+// draw_effect_outline draws a dashed rectangle to show an effect region while dragging.
+draw_effect_outline :: proc(s: ^State, dst: raster.Pixels, r: raster.Rect) {
+	if raster.rect_empty(r) {
+		return
+	}
+	thickness := max(1, i32(2 * s.ui_scale))
+	period := i32(8 * s.ui_scale)
+	color := u32(0xFFFF_FFFF)
+	for x := r.x; x < r.x + r.w; x += period {
+		w := min(period / 2, r.x + r.w - x)
+		raster.fill_rect(dst, raster.Rect{x, r.y, w, thickness}, color)
+		raster.fill_rect(dst, raster.Rect{x, r.y + r.h - thickness, w, thickness}, color)
+	}
+	for y := r.y; y < r.y + r.h; y += period {
+		h := min(period / 2, r.y + r.h - y)
+		raster.fill_rect(dst, raster.Rect{r.x, y, thickness, h}, color)
+		raster.fill_rect(dst, raster.Rect{r.x + r.w - thickness, y, thickness, h}, color)
+	}
+}
+
 // Copies an effect's cache into dst at the rect's position (opaque pixels).
 draw_effect_cache :: proc(dst: raster.Pixels, cache: raster.Pixels, r: raster.Rect) {
 	if len(cache.data) == 0 || raster.rect_empty(r) {

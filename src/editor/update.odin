@@ -232,6 +232,9 @@ finish_shape_move :: proc(s: ^State) -> raster.Rect {
 	dx := s.pointer[0] - s.shape_drag_start[0]
 	dy := s.pointer[1] - s.shape_drag_start[1]
 	if dx == 0 && dy == 0 {
+		// The cache may have been invalidated by a zero-delta move; restore it.
+		effect_recompute(s, s.selected)
+		rebuild_layer(s, shape_bounds(s, s.selected))
 		return {}
 	}
 	shape := shape_mut(s, s.selected)
@@ -261,6 +264,25 @@ move_selected_shape :: proc(s: ^State, from, to: Point) -> raster.Rect {
 	before := shape_bounds(s, s.selected)
 	shape.offset[0] += to[0] - from[0]
 	shape.offset[1] += to[1] - from[1]
+	// Effects show only an outline while moving; the cache is recomputed on release.
+	switch k in shape.kind {
+	case Blur_Shape:
+		blur := k
+		blur.cache_valid = false
+		shape.kind = blur
+	case Pixelate_Shape:
+		px := k
+		px.cache_valid = false
+		shape.kind = px
+	case Rect_Shape,
+	     Ellipse_Shape,
+	     Line_Shape,
+	     Arrow_Shape,
+	     Pen_Shape,
+	     Marker_Shape,
+	     Text_Shape,
+	     Badge_Shape:
+	}
 	after := shape_bounds(s, s.selected)
 	dirty := raster.rect_union(before, after)
 	rebuild_layer(s, dirty)

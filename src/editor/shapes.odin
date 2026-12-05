@@ -426,9 +426,17 @@ draw_shape_value :: proc(
 		draw_badge_shape(s, shape, k, dst)
 		return
 	case Blur_Shape:
+		if !k.cache_valid {
+			draw_effect_outline(s, dst, rect_of(k.a, k.b, shape.offset))
+			return
+		}
 		draw_effect_cache(dst, k.cache, rect_of(k.a, k.b, shape.offset))
 		return
 	case Pixelate_Shape:
+		if !k.cache_valid {
+			draw_effect_outline(s, dst, rect_of(k.a, k.b, shape.offset))
+			return
+		}
 		draw_effect_cache(dst, k.cache, rect_of(k.a, k.b, shape.offset))
 		return
 	}
