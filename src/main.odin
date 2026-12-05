@@ -10,6 +10,7 @@ Command :: enum u8 {
 	Gnome_Setup,
 	Gnome_Remove,
 	Version,
+	Edit,
 }
 
 VERSION :: "0.1.0"
@@ -20,6 +21,7 @@ commands:
   gnome setup    install and enable the GNOME extension (log out and in after)
   gnome remove   disable and remove the GNOME extension
   version        print the version
+  edit           open the editor on a capture from stdin (started by the GNOME extension)
 `
 
 // Parses the complete command line without the program name.
@@ -29,6 +31,8 @@ parse_args :: proc(args: []string) -> Command {
 		switch args[0] {
 		case "version":
 			return .Version
+		case "edit":
+			return .Edit
 		}
 	}
 	if len(args) == 2 && args[0] == "gnome" {
@@ -53,7 +57,7 @@ run :: proc(args: []string) -> int {
 		return 2
 	case .Version:
 		fmt.println("oshot", VERSION)
-	case .Gnome_Setup, .Gnome_Remove:
+	case .Gnome_Setup, .Gnome_Remove, .Edit:
 		return run_platform(command)
 	}
 	return 0

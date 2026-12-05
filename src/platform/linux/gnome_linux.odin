@@ -5,6 +5,8 @@ import "base:runtime"
 import "core:fmt"
 import "core:os"
 import "core:strings"
+import "core:sys/linux"
+import "wayland"
 
 GNOME_METADATA :: #load("../../../build/gnome-extension/metadata.json", string)
 GNOME_EXTENSION :: #load("../../../build/gnome-extension/extension.js", string)
@@ -26,10 +28,15 @@ Gnome_Error :: enum u8 {
 	Enable_Failed,
 }
 
-// Error carries a GNOME failure, a settings failure, a file failure or an allocation failure.
+// Error carries every backend failure: GNOME setup, capture, display, screen, files and allocation.
 Error :: union #shared_nil {
 	Gnome_Error,
+	Capture_Error,
+	Display_Error,
+	Screen_Error,
 	settings.Error,
+	wayland.Error,
+	linux.Errno,
 	os.Error,
 	runtime.Allocator_Error,
 }

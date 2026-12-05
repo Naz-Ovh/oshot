@@ -31,6 +31,8 @@ run_platform :: proc(command: Command) -> int {
 			return 1
 		}
 		fmt.println("oshot: GNOME extension removed.")
+	case .Edit:
+		return platform.edit()
 	case .None, .Version:
 	}
 	return 0
