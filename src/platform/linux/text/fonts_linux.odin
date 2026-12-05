@@ -31,6 +31,7 @@ Font :: struct {
 	face:           ^FT_Face,
 	hb:             rawptr,
 	color:          bool,
+	fixed_strike:   bool,
 	emoji:          bool,
 	strike_px:      i32,
 	opened, failed: bool,
@@ -305,10 +306,12 @@ open_font :: proc(e: ^Engine, index: int) -> bool {
 		return false
 	}
 	face := font.face
-	if face.num_fixed_sizes > 0 &&
-	   (face.face_flags & FT_FACE_FLAG_SCALABLE == 0 ||
-			   face.face_flags & FT_FACE_FLAG_COLOR != 0) {
-		font.color = true
+	font.color = face.face_flags & FT_FACE_FLAG_COLOR != 0
+	if face.num_fixed_sizes > 0 && (face.face_flags & FT_FACE_FLAG_SCALABLE == 0 || font.color) {
+		if face.available_sizes == nil {
+			return false
+		}
+		font.fixed_strike = true
 		font.strike_px = i32(face.available_sizes[0].y_ppem >> 6)
 		if font.strike_px <= 0 || e.ft.FT_Select_Size(face, 0) != 0 {
 			return false
@@ -334,15 +337,15 @@ set_pixel_size :: proc(e: ^Engine, px: i32) -> Error {
 	if px == e.px {
 		return nil
 	}
-	e.px = px
 	for &font in e.fonts {
 		if font.opened {
-			if !font.color && e.ft.FT_Set_Pixel_Sizes(font.face, 0, u32(px)) != 0 {
+			if !font.fixed_strike && e.ft.FT_Set_Pixel_Sizes(font.face, 0, u32(px)) != 0 {
 				return Text_Error.Face_Failed
 			}
 			e.hb.hb_ft_font_changed(font.hb)
 		}
 	}
+	e.px = px
 	return nil
 }
 // metrics returns the first font's ascent, positive descent, and line height.

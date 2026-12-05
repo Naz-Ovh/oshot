@@ -94,7 +94,7 @@ shape_run :: proc(
 			p.x_offset,
 			p.y_offset,
 		}
-		if font.color {
+		if font.fixed_strike {
 			g.advance = i32(i64(g.advance) * i64(e.px) / i64(font.strike_px))
 			g.x_offset = i32(i64(g.x_offset) * i64(e.px) / i64(font.strike_px))
 			g.y_offset = i32(i64(g.y_offset) * i64(e.px) / i64(font.strike_px))
@@ -128,17 +128,39 @@ rasterize :: proc(e: ^Engine, key: Glyph_Key) -> (g: Glyph, err: Error) {
 		if bitmap.buffer == nil {
 			return {}, Text_Error.Face_Failed
 		}
-		if bitmap.pixel_mode == FT_PIXEL_MODE_GRAY {
+		if bitmap.pixel_mode == FT_PIXEL_MODE_GRAY || bitmap.pixel_mode == FT_PIXEL_MODE_MONO {
+			w, h := g.w, g.h
+			if font.fixed_strike {
+				w = max(1, i32(i64(g.w) * i64(e.px) / i64(font.strike_px)))
+				h = max(1, i32(i64(g.h) * i64(e.px) / i64(font.strike_px)))
+			}
 			g.offset = len(e.gray)
-			for y in 0 ..< int(g.h) {
-				row := y
+			for y in 0 ..< int(h) {
+				source_y := y * int(g.h) / int(h)
 				if bitmap.pitch < 0 {
-					row = int(g.h) - 1 - y
+					source_y = int(g.h) - 1 - source_y
 				}
-				for x in 0 ..< int(g.w) {
-					append(&e.gray, bitmap.buffer[row * abs(int(bitmap.pitch)) + x]) or_return
+				for x in 0 ..< int(w) {
+					source_x := x * int(g.w) / int(w)
+					index := source_y * abs(int(bitmap.pitch))
+					value: u8
+					if bitmap.pixel_mode == FT_PIXEL_MODE_MONO {
+						if bitmap.buffer[index + source_x / 8] &
+							   (u8(0x80) >> uint(source_x % 8)) !=
+						   0 {
+							value = 255
+						}
+					} else {
+						value = bitmap.buffer[index + source_x]
+					}
+					append(&e.gray, value) or_return
 				}
 			}
+			if font.fixed_strike {
+				g.left = i32(i64(g.left) * i64(e.px) / i64(font.strike_px))
+				g.top = i32(i64(g.top) * i64(e.px) / i64(font.strike_px))
+			}
+			g.w, g.h = w, h
 		} else if bitmap.pixel_mode == FT_PIXEL_MODE_BGRA {
 			g.color = true
 			src := make([]u32, int(g.w) * int(g.h), context.temp_allocator) or_return
@@ -157,15 +179,19 @@ rasterize :: proc(e: ^Engine, key: Glyph_Key) -> (g: Glyph, err: Error) {
 						u32(bitmap.buffer[i + 3]) << 24
 				}
 			}
-			w, h :=
-				max(1, i32(i64(g.w) * i64(e.px) / i64(font.strike_px))),
-				max(1, i32(i64(g.h) * i64(e.px) / i64(font.strike_px)))
+			w, h := g.w, g.h
+			if font.fixed_strike {
+				w = max(1, i32(i64(g.w) * i64(e.px) / i64(font.strike_px)))
+				h = max(1, i32(i64(g.h) * i64(e.px) / i64(font.strike_px)))
+			}
 			dst := make([]u32, int(w) * int(h), context.temp_allocator) or_return
 			defer delete(dst, context.temp_allocator)
 			scale_argb(dst, w, h, src, g.w, g.h, g.w)
 			g.w, g.h = w, h
-			g.left = i32(i64(g.left) * i64(e.px) / i64(font.strike_px))
-			g.top = i32(i64(g.top) * i64(e.px) / i64(font.strike_px))
+			if font.fixed_strike {
+				g.left = i32(i64(g.left) * i64(e.px) / i64(font.strike_px))
+				g.top = i32(i64(g.top) * i64(e.px) / i64(font.strike_px))
+			}
 			g.offset = len(e.color_pixels)
 			append(&e.color_pixels, ..dst) or_return
 		} else {
