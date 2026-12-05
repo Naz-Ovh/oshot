@@ -64,7 +64,7 @@ toolbar_rect :: proc(s: ^State) -> raster.Rect {
 	}
 	height := b + pad * 2
 	slice := screen_for(s, {f32(s.selection.x), f32(s.selection.y)})
-	below := 8 * i32(s.ui_scale)
+	below := ui_size(8, s.ui_scale)
 	x := s.selection.x + s.selection.w / 2 - width / 2
 	y := s.selection.y + s.selection.h + below
 	if y + height > slice.y + slice.h {
@@ -74,8 +74,8 @@ toolbar_rect :: proc(s: ^State) -> raster.Rect {
 		y = s.selection.y + s.selection.h - height - below // inside bottom
 	}
 	// Clamp horizontally to the slice.
-	x = clamp(x, slice.x, slice.x + slice.w - width)
-	y = clamp(y, slice.y, slice.y + slice.h - height)
+	x = clamp(x, slice.x, max(slice.x, slice.x + slice.w - width))
+	y = clamp(y, slice.y, max(slice.y, slice.y + slice.h - height))
 	return raster.Rect{x, y, width, height}
 }
 

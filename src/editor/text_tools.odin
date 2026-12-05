@@ -75,6 +75,16 @@ end_typing :: proc(s: ^State) -> raster.Rect {
 	if !s.typed.active {
 		return {}
 	}
+	bounds := shape_bounds(s, s.typed.shape)
+	if s.typed.active {
+		margin := i32(48 * s.ui_scale)
+		bounds = raster.Rect {
+			bounds.x - margin,
+			bounds.y - margin,
+			bounds.w + 2 * margin,
+			bounds.h + 2 * margin,
+		}
+	}
 	s.typed.active = false
 	index := int(u32(s.typed.shape))
 	if index < len(s.shapes) {
@@ -104,7 +114,6 @@ end_typing :: proc(s: ^State) -> raster.Rect {
 					},
 				)
 			}
-			bounds := shape_bounds(s, s.typed.shape)
 			rebuild_layer(s, bounds)
 			return grow_ui(s, bounds)
 		}

@@ -189,6 +189,9 @@ startup_event :: proc(d: ^Display, ev: ^wayland.Event) -> Error {
 bind_global :: proc(d: ^Display, g: wayland.Global) -> Error {
 	switch g.interface {
 	case WL_COMPOSITOR_INTERFACE:
+		if g.version < 4 {
+			return Display_Error.Protocol_Missing
+		}
 		if d.compositor == 0 {
 			d.compositor = wayland.bind(
 				&d.conn,

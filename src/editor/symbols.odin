@@ -59,7 +59,14 @@ symbol_panel_rect :: proc(s: ^State) -> raster.Rect {
 	width := 6 * cell + 5 * gap + 2 * pad
 	height := 2 * cell + gap + 2 * pad
 	x := tb.x + tb.w / 2 - width / 2
-	y := tb.y - height - i32(6 * s.ui_scale)
+	gap_below := ui_size(6, s.ui_scale)
+	y := tb.y - height - gap_below
+	slice := screen_for(s, {f32(s.selection.x), f32(s.selection.y)})
+	if y < slice.y {
+		y = tb.y + tb.h + gap_below
+	}
+	x = clamp(x, slice.x, max(slice.x, slice.x + slice.w - width))
+	y = clamp(y, slice.y, max(slice.y, slice.y + slice.h - height))
 	return raster.Rect{x, y, width, height}
 }
 

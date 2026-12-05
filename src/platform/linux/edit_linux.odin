@@ -66,17 +66,17 @@ edit :: proc() -> int {
 		fmt.eprintln("oshot: edit: out of memory")
 		return 4
 	}
+	defer {
+		for i in 0 ..< header.monitor_count {
+			screen_close(&display, &screens[i])
+		}
+	}
 	for i in 0 ..< header.monitor_count {
 		screens[i].monitor = header.monitors[i]
 		slices[i] = header.monitors[i].slice
 		if screen_err := screen_open(&display, &screens[i]); screen_err != nil {
 			fmt.eprintf("oshot: edit: %v\n", screen_err)
 			return 4
-		}
-	}
-	defer {
-		for i in 0 ..< header.monitor_count {
-			screen_close(&display, &screens[i])
 		}
 	}
 

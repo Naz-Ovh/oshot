@@ -83,15 +83,7 @@ screen_open :: proc(d: ^Display, s: ^Screen) -> (err: Error) {
 	) or_return
 
 	region := create_child(d, d.compositor, WL_COMPOSITOR_REQUEST_CREATE_REGION, 0) or_return
-	request_quad(
-		d,
-		region,
-		WL_REGION_REQUEST_ADD,
-		0,
-		0,
-		s.monitor.slice.w,
-		s.monitor.slice.h,
-	) or_return
+	request_quad(d, region, WL_REGION_REQUEST_ADD, 0, 0, s.monitor.w, s.monitor.h) or_return
 	wayland.message_begin(&m, s.surface, WL_SURFACE_REQUEST_SET_OPAQUE_REGION)
 	wayland.put_object(&m, region)
 	wayland.send(&d.conn, &m) or_return

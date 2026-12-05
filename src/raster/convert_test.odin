@@ -74,3 +74,10 @@ test_convert_rejects_bad_input :: proc(t: ^testing.T) {
 	_, ok = rgba_rows_to_argb_in_place(short, 1, 1, 6)
 	testing.expect(t, !ok)
 }
+
+@(test)
+test_convert_rejects_overflowing_width :: proc(t: ^testing.T) {
+	buf := [1]u32{}
+	_, ok := rgba_rows_to_argb_in_place(buf[:], 1_073_741_824, 1, 4)
+	testing.expect(t, !ok)
+}

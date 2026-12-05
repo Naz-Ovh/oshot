@@ -115,8 +115,8 @@ decode_header :: proc(bytes: []u8) -> (h: Capture_Header, used: int, err: Captur
 
 		ux0 := i64(math.round(f64(m.x) * scale64))
 		uy0 := i64(math.round(f64(m.y) * scale64))
-		ux1 := i64(math.round(f64(m.x + m.w) * scale64))
-		uy1 := i64(math.round(f64(m.y + m.h) * scale64))
+		ux1 := i64(math.round(f64(i64(m.x) + i64(m.w)) * scale64))
+		uy1 := i64(math.round(f64(i64(m.y) + i64(m.h)) * scale64))
 		x0, y0 := ux0, uy0
 		x1 := min(ux1, width)
 		y1 := min(uy1, height)

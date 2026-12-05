@@ -319,6 +319,9 @@ next_event :: proc(c: ^Connection) -> (ev: Event, ok: bool, err: Error) {
 		if header_err != .None {
 			return {}, false, header_err
 		}
+		if size > IN_CAP {
+			return {}, false, Wayland_Error.Message_Too_Large
+		}
 		if size > c.in_end - c.in_start {
 			return {}, false, nil
 		}

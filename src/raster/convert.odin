@@ -10,7 +10,7 @@ rgba_rows_to_argb_in_place :: proc(
 	p: Pixels,
 	ok: bool,
 ) {
-	if width <= 0 || height <= 0 || byte_stride < width * 4 || byte_stride % 4 != 0 {
+	if width <= 0 || height <= 0 || i64(byte_stride) < i64(width) * 4 || byte_stride % 4 != 0 {
 		return {}, false
 	}
 	required := (i64(height) - 1) * i64(byte_stride) + i64(width) * 4

@@ -61,3 +61,13 @@ test_symbol_places_text :: proc(t: ^testing.T) {
 	testing.expect(t, is_text)
 	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), SYMBOLS[0])
 }
+
+@(test)
+test_symbol_panel_stays_in_screen :: proc(t: ^testing.T) {
+	s := test_state(400, 300)
+	s.selection = raster.Rect{0, 0, 400, 100}
+	toggle_symbols(&s)
+	panel := symbol_panel_rect(&s)
+	testing.expect(t, panel.x >= 0 && panel.y >= 0)
+	testing.expect(t, panel.x + panel.w <= 400 && panel.y + panel.h <= 300)
+}
