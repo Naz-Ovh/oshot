@@ -7,7 +7,7 @@ import "core:testing"
 test_state :: proc(w, h: i32) -> (s: State) {
 	data, _ := make([]u32, int(w) * int(h), context.temp_allocator)
 	img := raster.Pixels{data, w, h, w}
-	init(&s, img, []raster.Rect{{0, 0, w, h}}, 1, context.temp_allocator)
+	init(&s, img, []raster.Rect{{0, 0, w, h}}, 1, context.temp_allocator, context.temp_allocator)
 	return s
 }
 

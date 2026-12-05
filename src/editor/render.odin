@@ -48,7 +48,10 @@ render :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, area: raster.Re
 
 	draw_selection(s, target, origin)
 	draw_selected_box(s, target, origin)
+	draw_size_label(s, target, origin)
+	draw_caret(s, target, origin)
 	draw_toolbar(s, target, origin)
+	draw_symbols(s, target, origin)
 }
 
 // Returns a Shape value for the live drawing.
@@ -90,7 +93,17 @@ live_shape :: proc(s: ^State) -> Shape {
 			first = k.first,
 			count = k.count,
 		}
-	case .Select:
+	case .Blur:
+		shape.kind = Blur_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Pixelate:
+		shape.kind = Pixelate_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Select, .Text, .Badge:
 	}
 	return shape
 }

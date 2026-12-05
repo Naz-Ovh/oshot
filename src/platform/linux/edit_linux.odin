@@ -77,10 +77,13 @@ edit :: proc() -> int {
 	}
 
 	state: editor.State
-	if init_err := editor.init(&state, image, slices, header.scale, allocator); init_err != nil {
+	if init_err := editor.init(&state, image, slices, header.scale, allocator, context.allocator);
+	   init_err != nil {
 		fmt.eprintln("oshot: edit: out of memory")
 		return 4
 	}
+	te: Text_Engine
+	defer text_engine_unload(&te)
 
 	inp: Input
 	if inp_err := input_init(&inp); inp_err != nil {
@@ -194,6 +197,10 @@ edit :: proc() -> int {
 				}
 			}
 			finish = result.finish
+			// Rasterize text runs and feed the answers back before presenting.
+			if len(result.text_requests) > 0 {
+				apply_text_requests(&state, &te, result.text_requests, screens)
+			}
 		}
 
 		if present_err := present(&display, &state, screens); present_err != nil {
@@ -215,6 +222,8 @@ edit :: proc() -> int {
 		case .Cancel:
 			break loop
 		case .Copy:
+			// The text engine must not stay loaded while serving the clipboard.
+			text_engine_unload(&te)
 			exit_code = finish_copy(&display, &state, &inp, &clipboard, screens, epfd)
 			break loop
 		case .Save:

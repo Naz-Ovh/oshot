@@ -1,6 +1,7 @@
 package editor
 
 import "../raster"
+import "core:math"
 
 // Applies a batch of events and reports what changed.
 update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
@@ -26,11 +27,41 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 				result.finish = finish
 				finished = true
 			}
+		case Text_Ready:
+			apply_text_ready(s, e)
+			// A new bitmap must be redrawn into the layer before the next present.
+			d := text_ready_dirty(s, e)
+			if !raster.rect_empty(d) {
+				rebuild_layer(s, d)
+			}
+			result.dirty = raster.rect_union(result.dirty, d)
 		}
 	}
 	result.cursor = compute_cursor(s)
 	s.cursor = result.cursor
+	update_size_label(s, &result.dirty)
+	result.text_requests = collect_requests(s)
 	return
+}
+
+// Keeps the size label run in sync with the selection size.
+@(private)
+update_size_label :: proc(s: ^State, dirty: ^raster.Rect) {
+	if raster.rect_empty(s.selection) {
+		return
+	}
+	w := i32(math.round(f64(f32(s.selection.w) / s.ui_scale)))
+	h := i32(math.round(f64(f32(s.selection.h) / s.ui_scale)))
+	text := concat3(int_text(u32(w)), " × ", int_text(u32(h)))
+	if s.size_label == NO_RUN {
+		s.size_label = new_run(s, text, 12 * s.ui_scale, 0xFFFF_FFFF)
+		return
+	}
+	run := &s.runs[int(u32(s.size_label))]
+	if run_text(s, run^) != text {
+		set_run_text(s, s.size_label, text)
+	}
+	dirty^ = raster.rect_union(dirty^, grow_ui(s, size_label_rect(s)))
 }
 
 // Returns the cursor to show for the current pointer and state.
@@ -88,15 +119,52 @@ pointer_button :: proc(s: ^State, e: Pointer_Button) -> (dirty: raster.Rect, fin
 	return release(s)
 }
 
-// Handles a press: toolbar, shape tools, select tool, or selection.
+// Handles a press: symbols panel, toolbar, shape tools, select tool, or selection.
 @(private)
 press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	if s.drag.active || s.shape_dragging || s.drawing.kind != .Select {
 		return {}, .None
 	}
+	// A click elsewhere ends the current typing session.
+	if s.typed.active {
+		hit := topmost_hit(s, p)
+		if hit != s.typed.shape {
+			dirty = raster.rect_union(dirty, end_typing(s))
+		}
+	}
+	// Symbols panel takes priority while open.
+	if s.symbol_picker.open {
+		idx := symbol_hit(s, p)
+		if idx >= 0 {
+			s.symbol_index = idx
+			s.symbol_picker.open = false
+			s.tool = .Select
+			return raster.rect_union(dirty, grow_ui(s, symbol_panel_rect(s))), .None
+		}
+		// A press outside the panel closes it.
+		dirty = raster.rect_union(dirty, grow_ui(s, symbol_panel_rect(s)))
+		s.symbol_picker.open = false
+	}
 	button := toolbar_hit(s, p)
 	if button != .None {
-		return press_button(s, button)
+		d, f := press_button(s, button)
+		return raster.rect_union(dirty, d), f
+	}
+	// Text tool: click places a new text shape (or edits an existing one).
+	if s.tool == .Text {
+		d, f := press_text(s, p)
+		return raster.rect_union(dirty, d), f
+	}
+	// Badge tool: click places the next numbered badge.
+	if s.tool == .Badge {
+		d, f := press_badge(s, p)
+		return raster.rect_union(dirty, d), f
+	}
+	// A chosen symbol places as a text shape on the next click.
+	if s.symbol_index >= 0 {
+		d, f := place_symbol(s, p)
+		s.symbol_index = -1
+		return raster.rect_union(dirty, d), f
 	}
 	if s.tool == .Select {
 		hit := topmost_hit(s, p)
@@ -173,6 +241,8 @@ finish_shape_move :: proc(s: ^State) -> raster.Rect {
 	shape.offset[0] += dx
 	shape.offset[1] += dy
 	push_edit(s, Edit_Move{id = s.selected, delta = {dx, dy}})
+	// Effects recompute their cache at the new position.
+	effect_recompute(s, s.selected)
 	dirty := grow_ui(s, shape_bounds(s, s.selected))
 	rebuild_layer(s, dirty)
 	return dirty
@@ -199,8 +269,41 @@ move_selected_shape :: proc(s: ^State, from, to: Point) -> raster.Rect {
 
 // Handles a key press; returns the dirty rect and any finish.
 key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finish) {
+	// Typing mode captures most keys; Esc/Enter end it.
+	if s.typed.active {
+		switch e.key {
+		case .Escape, .Enter:
+			if e.key == .Enter && e.shift {
+				return type_edit(s, .Enter, true), .None
+			}
+			return end_typing(s), .None
+		case .Backspace, .Delete, .Left, .Right:
+			return type_edit(s, e.key, e.shift), .None
+		case .Char:
+			if e.ctrl {
+				// Keep the editor-wide shortcuts while typing.
+				if e.char == 's' {
+					return {}, .Save
+				}
+				return char_key(s, e), .None
+			}
+			r := e.text
+			if r == 0 {
+				r = e.char
+			}
+			if r >= 0x20 {
+				return type_rune(s, r), .None
+			}
+			return {}, .None
+		case .Up, .Down, .None:
+		}
+		return {}, .None
+	}
 	switch e.key {
 	case .Escape:
+		if s.symbol_picker.open {
+			return toggle_symbols(s), .None
+		}
 		return {}, .Cancel
 	case .Enter:
 		return {}, .Copy
@@ -254,6 +357,14 @@ char_key :: proc(s: ^State, e: Key_Press) -> raster.Rect {
 		return set_tool(s, .Pen)
 	case 'm':
 		return set_tool(s, .Marker)
+	case 't':
+		return set_tool(s, .Text)
+	case 'b':
+		return set_tool(s, .Badge)
+	case 'u':
+		return set_tool(s, .Blur)
+	case 'x':
+		return set_tool(s, .Pixelate)
 	case '[':
 		return step_width(s, -1)
 	case ']':

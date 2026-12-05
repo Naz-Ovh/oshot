@@ -13,6 +13,10 @@ Tool :: enum u8 {
 	Arrow,
 	Pen,
 	Marker,
+	Text,
+	Badge,
+	Blur,
+	Pixelate,
 }
 
 // Style is a shape's color and stroke width.
@@ -51,6 +55,33 @@ Marker_Shape :: struct {
 	first, count: u32,
 }
 
+// Text_Shape is a text run placed with its top-left at pos.
+Text_Shape :: struct {
+	run: Text_Run_Id,
+	pos: Point,
+}
+
+// Badge_Shape is a filled circle with a white number at center.
+Badge_Shape :: struct {
+	run:    Text_Run_Id,
+	center: Point,
+	number: u32,
+}
+
+// Blur_Shape is a blurred copy of the capture under the rect a..b.
+Blur_Shape :: struct {
+	a, b:        Point,
+	cache:       raster.Pixels,
+	cache_valid: bool,
+}
+
+// Pixelate_Shape is a pixelated copy of the capture under the rect a..b.
+Pixelate_Shape :: struct {
+	a, b:        Point,
+	cache:       raster.Pixels,
+	cache_valid: bool,
+}
+
 // Shape_Kind is one of the shape data types.
 Shape_Kind :: union {
 	Rect_Shape,
@@ -59,6 +90,10 @@ Shape_Kind :: union {
 	Arrow_Shape,
 	Pen_Shape,
 	Marker_Shape,
+	Text_Shape,
+	Badge_Shape,
+	Blur_Shape,
+	Pixelate_Shape,
 }
 
 // Shape is one annotation, kept alive across undo by append-only storage.
@@ -156,6 +191,26 @@ shape_bounds_value :: proc(s: ^State, shape: ^Shape) -> raster.Rect {
 			y1 = max(y1, p[1] + oy)
 		}
 		pad = max(pad, shape.style.width * 2)
+	case Text_Shape:
+		return text_shape_bounds(s, k.run, {k.pos[0] + ox, k.pos[1] + oy})
+	case Badge_Shape:
+		r := badge_radius(s, shape.style.width)
+		return raster.Rect {
+			i32(math.floor(k.center[0] + ox - r)),
+			i32(math.floor(k.center[1] + oy - r)),
+			i32(math.ceil(2 * r)) + 2,
+			i32(math.ceil(2 * r)) + 2,
+		}
+	case Blur_Shape:
+		x0 = min(k.a[0], k.b[0]) + ox
+		y0 = min(k.a[1], k.b[1]) + oy
+		x1 = max(k.a[0], k.b[0]) + ox
+		y1 = max(k.a[1], k.b[1]) + oy
+	case Pixelate_Shape:
+		x0 = min(k.a[0], k.b[0]) + ox
+		y0 = min(k.a[1], k.b[1]) + oy
+		x1 = max(k.a[0], k.b[0]) + ox
+		y1 = max(k.a[1], k.b[1]) + oy
 	}
 	return raster.Rect {
 		i32(math.floor(x0 - pad)),
@@ -231,8 +286,35 @@ shape_hit :: proc(s: ^State, id: Shape_Id, p: Point) -> bool {
 		return polyline_hit(s, k.first, k.count, shape.offset, p, threshold)
 	case Marker_Shape:
 		return polyline_hit(s, k.first, k.count, shape.offset, p, threshold)
+	case Text_Shape:
+		b := text_shape_bounds(s, k.run, {k.pos[0] + shape.offset[0], k.pos[1] + shape.offset[1]})
+		return point_in(b, p)
+	case Badge_Shape:
+		cx := k.center[0] + shape.offset[0]
+		cy := k.center[1] + shape.offset[1]
+		r := badge_radius(s, shape.style.width)
+		return seg_dist(p[0], p[1], {cx, cy}, {cx, cy}) <= r
+	case Blur_Shape:
+		return point_in(rect_of(k.a, k.b, shape.offset), p)
+	case Pixelate_Shape:
+		return point_in(rect_of(k.a, k.b, shape.offset), p)
 	}
 	return false
+}
+
+// Returns the integer rect of two corners plus an offset.
+@(private)
+rect_of :: proc(a, b: Point, offset: Point) -> raster.Rect {
+	x0 := min(a[0], b[0]) + offset[0]
+	y0 := min(a[1], b[1]) + offset[1]
+	x1 := max(a[0], b[0]) + offset[0]
+	y1 := max(a[1], b[1]) + offset[1]
+	return raster.Rect {
+		i32(math.floor(x0)),
+		i32(math.floor(y0)),
+		i32(math.ceil(x1 - x0)),
+		i32(math.ceil(y1 - y0)),
+	}
 }
 
 // Returns whether p is near a polyline of points starting at first.
@@ -337,6 +419,18 @@ draw_shape_value :: proc(
 	case Marker_Shape:
 		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, shape.style.width * 2)
 		color = raster.premultiply((shape.style.color & 0x00FF_FFFF) | 0x6600_0000)
+	case Text_Shape:
+		draw_text_shape(s, k, dst, shape.offset)
+		return
+	case Badge_Shape:
+		draw_badge_shape(s, shape, k, dst)
+		return
+	case Blur_Shape:
+		draw_effect_cache(dst, k.cache, rect_of(k.a, k.b, shape.offset))
+		return
+	case Pixelate_Shape:
+		draw_effect_cache(dst, k.cache, rect_of(k.a, k.b, shape.offset))
+		return
 	}
 	raster.blend_mask(dst, mask, bounds, color)
 }
@@ -432,11 +526,17 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 
 // Frees the state's annotation buffers, allocated by init with the same allocator.
 destroy :: proc(s: ^State, allocator := context.allocator) {
+	runs_destroy(s)
 	delete(s.shapes)
 	delete(s.points)
 	delete(s.mask.data, allocator)
 	delete(s.layer.data, allocator)
 	delete(s.undo_stack)
 	delete(s.redo_stack)
+	delete(s.runs)
+	delete(s.text_bytes)
+	if len(s.blur_scratch) > 0 {
+		delete(s.blur_scratch, s.bitmap_allocator)
+	}
 	s^ = {}
 }

@@ -1,0 +1,103 @@
+package editor
+
+import "core:testing"
+
+@(test)
+test_caret_moves_by_rune :: proc(t: ^testing.T) {
+	text := "aβc" // a(1) β(2) c(1)
+	testing.expect_value(t, caret_right(text, 0), 1)
+	testing.expect_value(t, caret_right(text, 1), 3)
+	testing.expect_value(t, caret_right(text, 3), 4)
+	testing.expect_value(t, caret_right(text, 4), 4)
+	testing.expect_value(t, caret_left(text, 4), 3)
+	testing.expect_value(t, caret_left(text, 3), 1)
+	testing.expect_value(t, caret_left(text, 1), 0)
+	testing.expect_value(t, caret_left(text, 0), 0)
+}
+
+@(test)
+test_insert_and_delete_runes :: proc(t: ^testing.T) {
+	out, caret := insert_rune("aβc", 3, 'X')
+	testing.expect_value(t, out, "aβXc")
+	testing.expect_value(t, caret, 4)
+
+	back, c2 := delete_back("aβc", 3)
+	testing.expect_value(t, back, "ac")
+	testing.expect_value(t, c2, 1)
+
+	fwd, c3 := delete_forward("aβc", 1)
+	testing.expect_value(t, fwd, "ac")
+	testing.expect_value(t, c3, 1)
+}
+
+@(test)
+test_int_text :: proc(t: ^testing.T) {
+	testing.expect_value(t, int_text(0), "0")
+	testing.expect_value(t, int_text(7), "7")
+	testing.expect_value(t, int_text(1280), "1280")
+}
+
+@(test)
+test_text_size_for_width :: proc(t: ^testing.T) {
+	s := test_state(100, 100)
+	expected := [5]f32{14, 18, 24, 32, 48}
+	for w, i in WIDTHS {
+		s.style.width = w * s.ui_scale
+		testing.expect_value(t, text_size_for(&s), expected[i] * s.ui_scale)
+	}
+}
+
+@(test)
+test_run_request_and_answer :: proc(t: ^testing.T) {
+	s := test_state(100, 100)
+	run := new_run(&s, "hi", 18, 0xFFFF_FFFF)
+	requests := collect_requests(&s)
+	testing.expect_value(t, len(requests), 1)
+	testing.expect_value(t, requests[0].run, run)
+	testing.expect_value(t, requests[0].text, "hi")
+	first_version := requests[0].version
+	// A collected run is not requested again until it changes.
+	testing.expect_value(t, len(collect_requests(&s)), 0)
+
+	// Changing the text re-requests it with a new version.
+	set_run_text(&s, run, "bye")
+	requests2 := collect_requests(&s)
+	testing.expect_value(t, len(requests2), 1)
+	testing.expect(t, requests2[0].version > first_version)
+	testing.expect_value(t, run_text(&s, s.runs[0]), "bye")
+}
+
+@(test)
+test_typing_session :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	s.tool = .Text
+	update(&s, []Event{Pointer_Button{pos = {20, 20}, pressed = true}})
+	testing.expect(t, s.typed.active)
+	update(&s, []Event{Key_Press{key = .Char, char = 'h', text = 'H'}})
+	update(&s, []Event{Key_Press{key = .Char, char = 'i', text = 'i'}})
+	testing.expect_value(t, len(s.shapes), 1)
+	ts, is_text := s.shapes[0].kind.(Text_Shape)
+	testing.expect(t, is_text)
+	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "Hi")
+
+	// Escape ends typing without cancelling the editor.
+	r := update(&s, []Event{Key_Press{key = .Escape}})
+	testing.expect_value(t, r.finish, Finish.None)
+	testing.expect(t, !s.typed.active)
+
+	// Undo removes a newly typed text shape.
+	undo(&s)
+	testing.expect(t, !s.shapes[0].alive)
+}
+
+@(test)
+test_shift_enter_inserts_newline :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	s.tool = .Text
+	update(&s, []Event{Pointer_Button{pos = {20, 20}, pressed = true}})
+	update(&s, []Event{Key_Press{key = .Char, char = 'a', text = 'a'}})
+	update(&s, []Event{Key_Press{key = .Enter, shift = true}})
+	update(&s, []Event{Key_Press{key = .Char, char = 'b', text = 'b'}})
+	ts, _ := s.shapes[0].kind.(Text_Shape)
+	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "a\nb")
+}

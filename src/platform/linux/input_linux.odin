@@ -119,6 +119,7 @@ translate_key :: proc(
 			return false
 		}
 		press.key = .Char
+		press.text = r
 		press.char = lower_rune(r)
 	}
 	if count^ >= MAX_EVENTS {

@@ -4,6 +4,8 @@ import "../raster"
 import "base:runtime"
 
 MAX_SCREENS :: 16
+// Maximum text requests returned from one update.
+MAX_TEXT_REQUESTS :: 32
 
 // Pointer and drag positions are in capture pixels (f32 for sub-pixel input).
 Point :: [2]f32
@@ -37,6 +39,7 @@ Key :: enum u8 {
 Key_Press :: struct {
 	key:   Key,
 	char:  rune, // lower-case for Key.Char
+	text:  rune, // the character with its real case, for typing
 	ctrl:  bool,
 	shift: bool,
 	alt:   bool,
@@ -47,6 +50,7 @@ Event :: union {
 	Pointer_Move,
 	Pointer_Button,
 	Key_Press,
+	Text_Ready,
 }
 
 // Finish names the action that ends the session.
@@ -70,9 +74,10 @@ Cursor :: enum u8 {
 
 // Update_Result reports what a batch of events changed.
 Update_Result :: struct {
-	dirty:  raster.Rect, // capture pixels; empty when nothing changed
-	finish: Finish,
-	cursor: Cursor,
+	dirty:         raster.Rect, // capture pixels; empty when nothing changed
+	finish:        Finish,
+	cursor:        Cursor,
+	text_requests: []Text_Request, // valid until the next update call
 }
 
 // Handle names the part of the selection under the pointer.
@@ -127,6 +132,17 @@ State :: struct {
 	point_has_last:   bool,
 	undo_stack:       [dynamic]Edit,
 	redo_stack:       [dynamic]Edit,
+
+	// Text runs and their rasterized bitmaps.
+	runs:             [dynamic]Text_Run,
+	text_bytes:       [dynamic]u8, // append-only; runs refer to ranges
+	bitmap_allocator: runtime.Allocator, // process heap for bitmaps and effect caches
+	request_scratch:  [MAX_TEXT_REQUESTS]Text_Request,
+	typed:            Text_Typing, // active text-editing session, if any
+	blur_scratch:     []u32, // shared blur working buffer; grown on demand
+	symbol_picker:    Symbol_Picker, // open symbols panel state
+	symbol_index:     int, // chosen symbol index, or -1
+	size_label:       Text_Run_Id, // size label run, or NO_RUN
 }
 
 // Shape_Known is the in-progress drawing: a kind plus the points captured so far.
@@ -145,6 +161,7 @@ init :: proc(
 	screens: []raster.Rect,
 	ui_scale: f32,
 	allocator := context.allocator,
+	bitmap_allocator := context.allocator,
 ) -> (
 	err: runtime.Allocator_Error,
 ) {
@@ -158,12 +175,16 @@ init :: proc(
 		s.screens[i] = r
 	}
 	s.ui_scale = ui_scale
+	s.bitmap_allocator = bitmap_allocator
 	s.border = ui_size(1, ui_scale)
 	s.handle_size = ui_size(8, ui_scale)
 	s.hit_radius = ui_size(10, ui_scale)
 	s.cursor = .Crosshair
 	s.selected = NO_SHAPE
+	s.symbol_index = -1
+	s.size_label = NO_RUN
 	shapes_init(s, allocator) or_return
+	runs_init(s, allocator) or_return
 	return nil
 }
 

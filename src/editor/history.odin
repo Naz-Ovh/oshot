@@ -25,12 +25,20 @@ Edit_Style :: struct {
 	after:  Style,
 }
 
+// Edit_Text records a text-typing session's before and after byte ranges.
+Edit_Text :: struct {
+	id:                       Shape_Id,
+	before_first, before_len: u32,
+	after_first, after_len:   u32,
+}
+
 // Edit is one undoable change.
 Edit :: union {
 	Edit_Add,
 	Edit_Delete,
 	Edit_Move,
 	Edit_Style,
+	Edit_Text,
 }
 
 // Records an edit and clears the redo stack.
@@ -78,9 +86,27 @@ apply_edit :: proc(s: ^State, edit: Edit, forward: bool) -> raster.Rect {
 		if shape := shape_mut(s, e.id); shape != nil {
 			shape.style = e.after if forward else e.before
 		}
+	case Edit_Text:
+		if shape := shape_mut(s, e.id); shape != nil {
+			if ts, is_text := shape.kind.(Text_Shape); is_text {
+				first, length := e.after_first, e.after_len
+				if !forward {
+					first, length = e.before_first, e.before_len
+				}
+				run := &s.runs[int(u32(ts.run))]
+				run.text_first = first
+				run.text_len = length
+				run.version += 1
+				run.requested = false
+			}
+		}
 	}
 	after := shape_bounds(s, edit_id(edit))
 	dirty := raster.rect_union(before, after)
+	// Effects must recompute when they become alive or change position or strength.
+	if id := edit_id(edit); id != NO_SHAPE {
+		effect_recompute(s, id)
+	}
 	rebuild_layer(s, dirty)
 	return dirty
 }
@@ -96,6 +122,8 @@ edit_id :: proc(edit: Edit) -> Shape_Id {
 	case Edit_Move:
 		return e.id
 	case Edit_Style:
+		return e.id
+	case Edit_Text:
 		return e.id
 	}
 	return NO_SHAPE

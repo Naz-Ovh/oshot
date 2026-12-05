@@ -13,6 +13,11 @@ Button :: enum u8 {
 	Tool_Arrow,
 	Tool_Pen,
 	Tool_Marker,
+	Tool_Text,
+	Tool_Badge,
+	Tool_Blur,
+	Tool_Pixelate,
+	Symbols,
 	Color_0,
 	Color_1,
 	Color_2,
@@ -29,6 +34,9 @@ Button :: enum u8 {
 	Save,
 }
 
+// TOOL_COUNT is the number of drawing/selection tools shown first.
+TOOL_COUNT :: 11
+
 // Toolbar layout constants in logical pixels.
 TOOLBAR_BUTTON :: 32
 TOOLBAR_GAP :: 8
@@ -44,8 +52,8 @@ toolbar_rect :: proc(s: ^State) -> raster.Rect {
 	gap := i32(TOOLBAR_GAP * s.ui_scale)
 	group := i32(TOOLBAR_GROUP_GAP * s.ui_scale)
 	pad := i32(TOOLBAR_PADDING * s.ui_scale)
-	// Width: tools (7), colors (8), thinner/thicker (2), undo/redo (2), copy/save (2) plus gaps and group gaps.
-	counts := [5]i32{7, 8, 2, 2, 2}
+	// Width: tools (11), symbols (1), colors (8), thinner/thicker (2), undo/redo (2), copy/save (2).
+	counts := [6]i32{TOOL_COUNT, 1, 8, 2, 2, 2}
 	width := pad * 2
 	for c, i in counts {
 		width += c * b
@@ -84,13 +92,19 @@ toolbar_hit :: proc(s: ^State, p: Point) -> Button {
 	x := r.x + pad
 	y := r.y + pad
 	// Tools.
-	for i in 0 ..< 7 {
+	for i in 0 ..< TOOL_COUNT {
 		cell := raster.Rect{x, y, b, b}
 		if point_in(cell, p) {
 			return Button(int(Button.Tool_Select) + i)
 		}
 		x += b + gap
 	}
+	x += group - gap
+	// Symbols.
+	if point_in(raster.Rect{x, y, b, b}, p) {
+		return .Symbols
+	}
+	x += b + gap
 	x += group - gap
 	// Colors.
 	for i in 0 ..< 8 {
@@ -136,10 +150,22 @@ press_button :: proc(s: ^State, button: Button) -> (dirty: raster.Rect, finish: 
 	switch button {
 	case .None:
 		return {}, .None
-	case .Tool_Select, .Tool_Rect, .Tool_Ellipse, .Tool_Line, .Tool_Arrow, .Tool_Pen, .Tool_Marker:
+	case .Tool_Select,
+	     .Tool_Rect,
+	     .Tool_Ellipse,
+	     .Tool_Line,
+	     .Tool_Arrow,
+	     .Tool_Pen,
+	     .Tool_Marker,
+	     .Tool_Text,
+	     .Tool_Badge,
+	     .Tool_Blur,
+	     .Tool_Pixelate:
 		tool := Tool(int(button) - int(Button.Tool_Select))
 		set_tool(s, tool)
 		return invalidate, .None
+	case .Symbols:
+		return raster.rect_union(invalidate, toggle_symbols(s)), .None
 	case .Color_0, .Color_1, .Color_2, .Color_3, .Color_4, .Color_5, .Color_6, .Color_7:
 		index := int(button) - int(Button.Color_0)
 		d := select_color(s, index)
@@ -182,7 +208,7 @@ draw_toolbar :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 
 	// Active tool highlight.
 	active_tool := i32(int(s.tool))
-	for i in 0 ..< 7 {
+	for i in 0 ..< TOOL_COUNT {
 		cell := raster.Rect{x, y, b, b}
 		if i32(i) == active_tool {
 			raster.stroke_rect(target, cell, max(2, i32(2 * s.ui_scale)), 0xFFFF_FFFF)
@@ -190,6 +216,14 @@ draw_toolbar :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		draw_tool_icon(target, cell, Tool(i))
 		x += b + gap
 	}
+	x += group - gap
+	// Symbols button.
+	sym_cell := raster.Rect{x, y, b, b}
+	if s.symbol_picker.open {
+		raster.stroke_rect(target, sym_cell, max(2, i32(2 * s.ui_scale)), 0xFFFF_FFFF)
+	}
+	draw_icon_symbols(target, sym_cell)
+	x += b + gap
 	x += group - gap
 	for i in 0 ..< 8 {
 		cell := raster.Rect{x, y, b, b}
@@ -262,6 +296,74 @@ draw_tool_icon :: proc(target: raster.Pixels, cell: raster.Rect, tool: Tool) {
 			raster.Rect{inner.x, inner.y + inner.h / 3, inner.w, inner.h / 3},
 			0x80FF_FFFF,
 		)
+	case .Text:
+		// A capital T.
+		stroke_line(target, {x0, y0}, {x1, y0}, stroke, 0xFFFF_FFFF)
+		stroke_line(target, {cx, y0}, {cx, y1}, stroke, 0xFFFF_FFFF)
+	case .Badge:
+		// A filled circle with a ring.
+		stroke_ellipse(target, inner, stroke, 0xFFFF_FFFF)
+		raster.fill_rect(
+			target,
+			raster.Rect{i32(cx) - stroke, i32(cy) - stroke, stroke * 2, stroke * 2},
+			0xFFFF_FFFF,
+		)
+	case .Blur:
+		// Three short horizontal lines of different lengths.
+		stroke_line(
+			target,
+			{x0, y0 + (y1 - y0) / 4},
+			{x1, y0 + (y1 - y0) / 4},
+			stroke,
+			0xFFFF_FFFF,
+		)
+		stroke_line(target, {x0, cy}, {x0 + (x1 - x0) * 2 / 3, cy}, stroke, 0xFFFF_FFFF)
+		stroke_line(
+			target,
+			{x0, y1 - (y1 - y0) / 4},
+			{x0 + (x1 - x0) / 2, y1 - (y1 - y0) / 4},
+			stroke,
+			0xFFFF_FFFF,
+		)
+	case .Pixelate:
+		// A 3x3 grid of small squares.
+		cellw := inner.w / 3
+		cellh := inner.h / 3
+		pad_px := max(1, cellw / 6)
+		for gy in 0 ..< 3 {
+			for gx in 0 ..< 3 {
+				raster.fill_rect(
+					target,
+					raster.Rect {
+						inner.x + i32(gx) * cellw + pad_px,
+						inner.y + i32(gy) * cellh + pad_px,
+						cellw - pad_px * 2,
+						cellh - pad_px * 2,
+					},
+					0xFFFF_FFFF,
+				)
+			}
+		}
+	}
+}
+
+// Draws a star glyph for the symbols button.
+@(private)
+draw_icon_symbols :: proc(target: raster.Pixels, cell: raster.Rect) {
+	inset := max(6, cell.w / 4)
+	cx := f32(cell.x) + f32(cell.w) / 2
+	cy := f32(cell.y) + f32(cell.h) / 2
+	r := f32(cell.w - inset * 2) / 2
+	stroke := max(1, cell.w / 16)
+	prev: [2]f32
+	for i in 0 ..= 10 {
+		angle := f32(math.PI / 2) + f32(i) * f32(math.PI) / 5
+		rr := r if i % 2 == 0 else r / 2
+		p := [2]f32{cx + math.cos(angle) * rr, cy - math.sin(angle) * rr}
+		if i > 0 {
+			stroke_line(target, prev, p, stroke, 0xFFFF_FFFF)
+		}
+		prev = p
 	}
 }
 

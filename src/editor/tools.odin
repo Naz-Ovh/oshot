@@ -51,6 +51,21 @@ apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 	}
 	shape.style = style
 	push_edit(s, Edit_Style{id = s.selected, before = old, after = style})
+	// Text size follows the width setting; effects recompute their strength.
+	switch k in shape.kind {
+	case Text_Shape:
+		set_run_style(s, k.run, text_size_for(s), style.color)
+	case Badge_Shape:
+		set_run_style(
+			s,
+			k.run,
+			badge_radius(s, style.width) * 1.2,
+			badge_number_color(style.color),
+		)
+	case Blur_Shape, Pixelate_Shape:
+		effect_recompute(s, s.selected)
+	case Rect_Shape, Ellipse_Shape, Line_Shape, Arrow_Shape, Pen_Shape, Marker_Shape:
+	}
 	after := shape_bounds(s, s.selected)
 	dirty := raster.rect_union(before, after)
 	rebuild_layer(s, dirty)
@@ -59,13 +74,21 @@ apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 
 // Sets the active tool and clears shape selection.
 set_tool :: proc(s: ^State, tool: Tool) -> raster.Rect {
+	dirty: raster.Rect
+	if s.typed.active {
+		dirty = raster.rect_union(dirty, end_typing(s))
+	}
+	if s.symbol_picker.open {
+		dirty = raster.rect_union(dirty, grow_ui(s, symbol_panel_rect(s)))
+		s.symbol_picker.open = false
+	}
+	s.symbol_index = -1
 	s.tool = tool
 	if s.selected != NO_SHAPE {
-		dirty := shape_bounds(s, s.selected)
+		dirty = raster.rect_union(dirty, grow_ui(s, shape_bounds(s, s.selected)))
 		s.selected = NO_SHAPE
-		return grow_ui(s, dirty)
 	}
-	return {}
+	return dirty
 }
 
 // Deletes the selected shape; returns the dirty rect.
@@ -203,7 +226,7 @@ constrain :: proc(s: ^State, a, b: Point, shift: bool) -> Point {
 		dy := b[1] - a[1]
 		size := max(abs(dx), abs(dy))
 		return {a[0] + math.copy_sign(size, dx), a[1] + math.copy_sign(size, dy)}
-	case .Select, .Pen, .Marker:
+	case .Select, .Pen, .Marker, .Text, .Badge, .Blur, .Pixelate:
 		return b
 	}
 	return b
@@ -261,10 +284,30 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 			a = k.a,
 			b = k.b,
 		}
-	case .Select, .Pen, .Marker:
+	case .Blur:
+		kind = Blur_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Pixelate:
+		kind = Pixelate_Shape {
+			a = k.a,
+			b = k.b,
+		}
+	case .Select, .Pen, .Marker, .Text, .Badge:
 		return previous
 	}
-	return commit_shape(s, kind)
+	r := commit_shape(s, kind)
+	// Compute the effect cache for the just-committed shape.
+	index := len(s.shapes) - 1
+	if index >= 0 {
+		effect_recompute(s, Shape_Id(u32(index)))
+		// Redraw the layer region so the cache shows immediately.
+		bounds := shape_bounds(s, Shape_Id(u32(index)))
+		rebuild_layer(s, bounds)
+		return raster.rect_union(r, bounds)
+	}
+	return r
 }
 
 // Returns bounds using the still-stored points before a drop resizes them.
