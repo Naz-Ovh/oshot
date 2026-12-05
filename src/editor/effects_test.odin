@@ -1,5 +1,6 @@
 package editor
 
+import "../raster"
 import "core:testing"
 
 // Fills the test image with one opaque color.
@@ -86,4 +87,33 @@ test_effect_draw_copies_cache :: proc(t: ^testing.T) {
 	// The layer region under the effect is the effect's opaque pixels.
 	p := s.layer.data[15 * s.layer.stride + 15]
 	testing.expect_value(t, p & 0xFF00_0000, u32(0xFF00_0000))
+}
+
+@(test)
+test_effects_cross_image_edges :: proc(t: ^testing.T) {
+	cases := [4]struct {
+		a, b: Point,
+	}{{{-10, -10}, {30, 30}}, {{60, -10}, {90, 30}}, {{-10, 60}, {30, 90}}, {{60, 60}, {90, 90}}}
+	for tool in ([2]Tool{.Blur, .Pixelate}) {
+		for c in cases {
+			s := test_state(80, 80)
+			fill_image(&s, 0xFF33_6699)
+			s.tool = tool
+			update(
+				&s,
+				[]Event {
+					Pointer_Button{pos = c.a, pressed = true},
+					Pointer_Move{pos = c.b},
+					Pointer_Button{pos = c.b, pressed = false},
+				},
+			)
+			testing.expect_value(t, len(s.shapes), 1)
+			r := raster.rect_intersect(rect_of(c.a, c.b, {}), raster.pixels_bounds(s.image))
+			testing.expect_value(
+				t,
+				s.layer.data[int(r.y) * int(s.layer.stride) + int(r.x)],
+				u32(0xFF33_6699),
+			)
+		}
+	}
 }
