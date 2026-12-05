@@ -103,13 +103,8 @@ write_atomic :: proc(path: string, bytes: []byte) -> os.Error {
 		_ = os.close(file)
 		return name_err
 	}
-	closed := false
-	defer if !closed {
-		_ = os.close(file)
-	}
 	n, write_err := os.write(file, bytes)
 	close_err := os.close(file)
-	closed = true
 	if write_err != nil {
 		_ = os.remove(tmp)
 		return write_err

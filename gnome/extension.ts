@@ -287,7 +287,7 @@ export default class Oshot extends Extension {
     });
 
     const path = this._editorPath;
-    // Without the editor path the hotkey only freezes; Esc ends it.
+    // Without an editor path, Esc or the timeout ends the freeze.
     if (!path) return;
 
     try {
