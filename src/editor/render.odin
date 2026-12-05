@@ -8,29 +8,27 @@ HANDLE_COLOR :: 0xFFFF_FFFF
 HANDLE_EDGE :: 0xFF00_0000
 
 // Draws the editor view of area (capture pixels) into target, whose top-left is at origin in capture pixels.
-render :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, area: raster.Rect) {
+render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: raster.Rect) {
 	// Work in "target pixels": shift area from capture to target coordinates.
-	local := raster.Rect{area.x - origin[0], area.y - origin[1], area.w, area.h}
-	local = raster.rect_intersect(local, raster.pixels_bounds(target))
+	local := raster.Rect{area.x - buffer_origin[0], area.y - buffer_origin[1], area.w, area.h}
+	local = raster.rect_intersect(local, raster.pixels_bounds(buffer))
 	if raster.rect_empty(local) {
 		return
 	}
 
+	// Restrict every drawing operation to the damaged target region.
+	target := raster.sub_pixels(buffer, local)
+	origin := [2]i32{buffer_origin[0] + local.x, buffer_origin[1] + local.y}
+	local = raster.pixels_bounds(target)
 	// Copy the capture for the same region.
-	source := raster.Rect{local.x + origin[0], local.y + origin[1], local.w, local.h}
+	source := raster.Rect{origin[0], origin[1], local.w, local.h}
 	raster.copy_rect(target, local.x, local.y, s.image, source)
 
-	// Composite the annotation layer, including the live shape if one is being drawn.
-	live_bounds: raster.Rect
+	// Composite committed annotations, then draw the live shape into the target.
+	raster.blit_rect_over(target, 0, 0, s.layer, source)
 	if s.drawing.kind != .Select {
-		live_bounds = grow_ui(s, live_shape_bounds(s))
 		live: Shape = live_shape(s)
-		draw_shape_value(s, &live, s.layer, {0, 0}, live_bounds)
-	}
-	raster.blit_rect_over(target, local.x, local.y, s.layer, source)
-	if !raster.rect_empty(live_bounds) {
-		// Restore the layer to committed-only so the next screen and export are clean.
-		rebuild_layer(s, live_bounds)
+		draw_shape_value(s, &live, target, origin, local)
 	}
 
 	// Dim everything outside the selection.

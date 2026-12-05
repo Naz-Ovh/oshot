@@ -81,3 +81,14 @@ test_render_area_cuts_handle :: proc(t: ^testing.T) {
 	// The handle at (20,20) is drawn white.
 	testing.expect_value(t, tdata[20 * 200 + 20], u32(0xFFFF_FFFF))
 }
+
+@(test)
+test_render_damage_does_not_touch_other_pixels :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	s.selection = raster.Rect{20, 20, 100, 80}
+	data, target := render_target(200, 200)
+	for &pixel in data {pixel = 0xFF12_3456}
+	render(&s, target, {0, 0}, raster.Rect{19, 19, 6, 6})
+	testing.expect_value(t, data[20 * 200 + 20], u32(0xFFFF_FFFF))
+	testing.expect_value(t, data[20 * 200 + 30], u32(0xFF12_3456))
+}

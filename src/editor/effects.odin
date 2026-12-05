@@ -124,7 +124,12 @@ free_cache :: proc(cache: ^raster.Pixels, allocator: runtime.Allocator) {
 // Returns the blur scratch, growing and freeing the old buffer when the region grew.
 @(private)
 ensure_blur_scratch :: proc(s: ^State, r: raster.Rect, radius: i32) -> []u32 {
-	need := int(r.w + 6 * radius) * int(r.h + 6 * radius) * 2
+	w := min(i64(s.image.width), i64(r.w) + 6 * i64(radius))
+	h := min(i64(s.image.height), i64(r.h) + 6 * i64(radius))
+	if w <= 0 || h <= 0 || w > i64(max(int)) / h / 2 {
+		return nil
+	}
+	need := int(w * h * 2)
 	if len(s.blur_scratch) >= need && s.blur_scratch != nil {
 		return s.blur_scratch
 	}

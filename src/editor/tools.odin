@@ -287,7 +287,7 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 	r := commit_shape(s, kind)
 	// Compute the effect cache for the just-committed shape.
 	index := len(s.shapes) - 1
-	if index >= 0 {
+	if index >= 0 && (k.kind == .Blur || k.kind == .Pixelate) {
 		effect_recompute(s, Shape_Id(u32(index)))
 		// Redraw the layer region so the cache shows immediately.
 		bounds := shape_bounds(s, Shape_Id(u32(index)))
