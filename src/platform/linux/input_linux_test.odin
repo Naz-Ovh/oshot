@@ -87,3 +87,16 @@ test_translate_control_shortcut :: proc(t: ^testing.T) {
 	testing.expect(t, ok && press.ctrl)
 	testing.expect_value(t, press.char, 's')
 }
+
+@(test)
+test_pointer_motion_coalesces_before_button :: proc(t: ^testing.T) {
+	events: [MAX_EVENTS]editor.Event
+	count := 0
+	push_event(&events, &count, editor.Pointer_Move{pos = {1, 2}})
+	push_event(&events, &count, editor.Pointer_Move{pos = {3, 4}})
+	push_event(&events, &count, editor.Pointer_Button{pos = {3, 4}, pressed = true})
+	testing.expect_value(t, count, 2)
+	motion, ok := events[0].(editor.Pointer_Move)
+	testing.expect(t, ok)
+	testing.expect_value(t, motion.pos, editor.Point{3, 4})
+}

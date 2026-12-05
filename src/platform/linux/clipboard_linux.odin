@@ -76,13 +76,17 @@ clipboard_event :: proc(
 	if c.source != 0 && ev.object == c.source {
 		switch ev.opcode {
 		case WL_DATA_SOURCE_EVENT_SEND:
-			_, mime_err := wayland.read_string(&ev.args)
+			mime, mime_err := wayland.read_string(&ev.args)
 			if mime_err != .None {
 				return true, wayland.Error(mime_err)
 			}
 			fd, fd_err := wayland.take_fd(&d.conn)
 			if fd_err != nil {
 				return true, fd_err
+			}
+			if mime != PNG_MIME {
+				_ = linux.close(fd)
+				return true, nil
 			}
 			start_send(c, fd)
 			return true, nil

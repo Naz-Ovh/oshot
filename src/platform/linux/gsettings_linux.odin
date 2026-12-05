@@ -62,7 +62,8 @@ edit_gsettings_list :: proc(
 	}
 	changed = found != present
 	if len(kept) == 0 {
-		return "@as []", changed, true
+		empty, err := strings.clone("@as []", allocator)
+		return empty, changed, err == nil
 	}
 	builder, err := strings.builder_make(allocator)
 	if err != nil {

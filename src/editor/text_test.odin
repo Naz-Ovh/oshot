@@ -228,3 +228,9 @@ test_enter_semantics :: proc(t: ^testing.T) {
 	update(&s, []Event{Key_Press{key = .Enter}})
 	testing.expect(t, !s.typed.active)
 }
+
+@(test)
+test_caret_clamps_out_of_range :: proc(t: ^testing.T) {
+	testing.expect_value(t, caret_left("abc", 99), 2)
+	testing.expect_value(t, caret_right("abc", -1), 1)
+}

@@ -351,7 +351,7 @@ next_event :: proc(c: ^Connection) -> (ev: Event, ok: bool, err: Error) {
 			if read_err != .None {
 				return {}, false, read_err
 			}
-			if id < SERVER_ID_MIN {
+			if id >= 2 && id < SERVER_ID_MIN {
 				append(&c.free_ids, id) or_return
 			}
 		case:

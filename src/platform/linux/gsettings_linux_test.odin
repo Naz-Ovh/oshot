@@ -30,9 +30,7 @@ test_edit_gsettings_list :: proc(t: ^testing.T) {
 		testing.expect(t, ok)
 		testing.expect_value(t, value, c.expected)
 		testing.expect_value(t, changed, c.changed)
-		if value != "@as []" {
-			delete(value)
-		}
+		delete(value)
 	}
 	for input in ([4]string{"invalid", "['a',]", "[a]", "['a'] trailing"}) {
 		_, _, ok := edit_gsettings_list(input, GNOME_EXTENSION_UUID, true, context.allocator)

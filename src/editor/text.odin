@@ -192,7 +192,8 @@ clamp_caret :: proc(text: string, caret: int) -> int {
 }
 
 // Moves the caret left by one rune.
-caret_left :: proc(text: string, caret: int) -> int {
+caret_left :: proc(text: string, caret_in: int) -> int {
+	caret := clamp_caret(text, caret_in)
 	if caret <= 0 {
 		return 0
 	}
@@ -204,7 +205,8 @@ caret_left :: proc(text: string, caret: int) -> int {
 }
 
 // Moves the caret right by one rune.
-caret_right :: proc(text: string, caret: int) -> int {
+caret_right :: proc(text: string, caret_in: int) -> int {
+	caret := clamp_caret(text, caret_in)
 	if caret >= len(text) {
 		return len(text)
 	}
@@ -293,6 +295,9 @@ delete_forward :: proc(text: string, caret_in: int) -> (out: string, new_caret: 
 concat3 :: proc(a, b, c: string) -> string {
 	total := len(a) + len(b) + len(c)
 	out, _ := make([]u8, total, context.temp_allocator)
+	if out == nil {
+		return ""
+	}
 	copy(out, a)
 	copy(out[len(a):], b)
 	copy(out[len(a) + len(b):], c)

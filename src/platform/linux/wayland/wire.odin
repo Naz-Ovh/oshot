@@ -129,7 +129,9 @@ put_array :: proc(m: ^Message, data: []byte) {
 @(require_results)
 put_fd :: proc(m: ^Message, fd: i32) -> (accepted: bool) {
 	if m.fd_count == MESSAGE_FDS_MAX {
-		m.err = .Too_Many_Fds
+		if m.err == .None {
+			m.err = .Too_Many_Fds
+		}
 		return false
 	}
 	m.fds[m.fd_count] = fd

@@ -4,10 +4,7 @@ import raster "../../../raster"
 
 // blend_gray composites an A8 coverage glyph into dst with a straight color.
 blend_gray :: proc(dst: raster.Pixels, px, py: i32, mask: []u8, w, h, stride: i32, color: u32) {
-	bounds := raster.rect_intersect(
-		raster.rect_intersect(raster.pixels_bounds(dst), raster.Rect{px, py, w, h}),
-		raster.pixels_bounds(dst),
-	)
+	bounds := raster.rect_intersect(raster.pixels_bounds(dst), raster.Rect{px, py, w, h})
 	if raster.rect_empty(bounds) {
 		return
 	}
