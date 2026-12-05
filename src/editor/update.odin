@@ -30,9 +30,10 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 				finished = true
 			}
 		case Text_Ready:
+			old_dirty := text_ready_dirty(s, e)
 			apply_text_ready(s, e)
 			// A new bitmap must be redrawn into the layer before the next present.
-			d := text_ready_dirty(s, e)
+			d := raster.rect_union(old_dirty, text_ready_dirty(s, e))
 			if !raster.rect_empty(d) {
 				rebuild_layer(s, d)
 			}

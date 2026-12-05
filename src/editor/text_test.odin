@@ -245,3 +245,34 @@ test_typing_reuses_caret_run :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.caret_run, first)
 	testing.expect_value(t, s.typed.caret_run, first)
 }
+
+@(test)
+test_text_ready_redraws_old_and_new_bounds :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	new_text_at(&s, {20, 20})
+	ts := s.shapes[0].kind.(Text_Shape)
+	version := s.runs[int(u32(ts.run))].version
+	old_data, _ := make([]u32, 80 * 10, context.temp_allocator)
+	new_data, _ := make([]u32, 10 * 10, context.temp_allocator)
+	update(
+		&s,
+		[]Event {
+			Text_Ready {
+				run = ts.run,
+				version = version,
+				bitmap = raster.Pixels{old_data, 80, 10, 80},
+			},
+		},
+	)
+	result := update(
+		&s,
+		[]Event {
+			Text_Ready {
+				run = ts.run,
+				version = version,
+				bitmap = raster.Pixels{new_data, 10, 10, 10},
+			},
+		},
+	)
+	testing.expect(t, result.dirty.x + result.dirty.w >= 100)
+}
