@@ -280,6 +280,11 @@ export default class Oshot extends Extension {
       cleaned: false,
     };
     this._session = session;
+    session.timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HANDOFF_TIMEOUT_MS, () => {
+      session.timeout = 0;
+      if (this._session === session) this._endSession("handoff-timeout");
+      return GLib.SOURCE_REMOVE;
+    });
 
     const path = this._editorPath;
     // Without the editor path the hotkey only freezes; Esc ends it.
@@ -433,16 +438,7 @@ export default class Oshot extends Extension {
       }),
     );
 
-    session.timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HANDOFF_TIMEOUT_MS, () => {
-      session.timeout = 0;
-      if (session.windows.length >= session.monitors.length) {
-        console.log("oshot: handoff without first-frame");
-        this._handoff();
-      } else {
-        this._endSession("handoff-timeout");
-      }
-      return GLib.SOURCE_REMOVE;
-    });
+
   }
 
   // Removes the frozen actor once the editor has drawn, and focuses the editor.
