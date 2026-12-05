@@ -1,0 +1,74 @@
+package editor
+
+import "../raster"
+import "base:runtime"
+
+// Ensures the shapes/points/mask/layer slices exist, allocated from init's allocator.
+@(private, require_results)
+shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocator_Error {
+	s.shapes = make([dynamic]Shape, 0, 256, allocator) or_return
+	s.points = make([dynamic]Point, 0, 8192, allocator) or_return
+	mask_data := make([]u8, int(s.image.width) * int(s.image.height), allocator) or_return
+	s.mask = raster.Mask{mask_data, s.image.width, s.image.height, s.image.width}
+	layer_data := make([]u32, int(s.image.width) * int(s.image.height), allocator) or_return
+	s.layer = raster.Pixels{layer_data, s.image.width, s.image.height, s.image.width}
+	s.selected = NO_SHAPE
+	s.style = Style {
+		color = PALETTE[0],
+		width = WIDTHS[DEFAULT_WIDTH_INDEX] * s.ui_scale,
+	}
+	s.undo_stack = make([dynamic]Edit, 0, 128, allocator) or_return
+	s.redo_stack = make([dynamic]Edit, 0, 128, allocator) or_return
+	return nil
+}
+
+// Frees the heap-owned bitmaps and caches; leaves session-arena buffers alone.
+destroy_heap :: proc(s: ^State) {
+	runs_destroy(s)
+	if len(s.blur_scratch) > 0 {
+		delete(s.blur_scratch, s.bitmap_allocator)
+		s.blur_scratch = nil
+	}
+	for &shape in s.shapes {
+		switch k in shape.kind {
+		case Blur_Shape:
+			if len(k.cache.data) > 0 {
+				delete(k.cache.data, s.bitmap_allocator)
+			}
+			shape.kind = Blur_Shape {
+				a = k.a,
+				b = k.b,
+			}
+		case Pixelate_Shape:
+			if len(k.cache.data) > 0 {
+				delete(k.cache.data, s.bitmap_allocator)
+			}
+			shape.kind = Pixelate_Shape {
+				a = k.a,
+				b = k.b,
+			}
+		case Rect_Shape,
+		     Ellipse_Shape,
+		     Line_Shape,
+		     Arrow_Shape,
+		     Pen_Shape,
+		     Marker_Shape,
+		     Text_Shape,
+		     Badge_Shape:
+		}
+	}
+}
+
+// Frees the state's annotation buffers, allocated by init with the same allocator.
+destroy :: proc(s: ^State, allocator := context.allocator) {
+	destroy_heap(s)
+	delete(s.shapes)
+	delete(s.points)
+	delete(s.mask.data, allocator)
+	delete(s.layer.data, allocator)
+	delete(s.undo_stack)
+	delete(s.redo_stack)
+	delete(s.runs)
+	delete(s.text_bytes)
+	s^ = {}
+}
