@@ -26,7 +26,10 @@ edit :: proc() -> int {
 		fmt.eprintln("oshot: edit: out of memory")
 		return 4
 	}
-	defer vmem.arena_destroy(&arena)
+	arena_active := true
+	defer if arena_active {
+		vmem.arena_destroy(&arena)
+	}
 	allocator := vmem.arena_allocator(&arena)
 
 	header, image, capture_err := read_capture(linux.Fd(0), allocator)
@@ -50,7 +53,7 @@ edit :: proc() -> int {
 	_ = linux.rt_sigprocmask(.SIG_BLOCK, &pipe_mask, nil)
 
 	display: Display
-	if display_err := display_open(&display, allocator); display_err != nil {
+	if display_err := display_open(&display, context.allocator); display_err != nil {
 		fmt.eprintf("oshot: edit: %v\n", display_err)
 		return 4
 	}
@@ -66,7 +69,8 @@ edit :: proc() -> int {
 		fmt.eprintln("oshot: edit: out of memory")
 		return 4
 	}
-	defer {
+	screens_active := true
+	defer if screens_active {
 		for i in 0 ..< header.monitor_count {
 			screen_close(&display, &screens[i])
 		}
@@ -88,7 +92,10 @@ edit :: proc() -> int {
 	}
 	te: Text_Engine
 	defer text_engine_unload(&te)
-	defer editor.destroy_heap(&state)
+	state_active := true
+	defer if state_active {
+		editor.destroy_heap(&state)
+	}
 
 	cfg := load_settings()
 	defer settings.destroy(&cfg)
@@ -99,7 +106,10 @@ edit :: proc() -> int {
 		fmt.eprintf("oshot: edit: input: %v\n", inp_err)
 		return 4
 	}
-	defer input_destroy(&inp)
+	input_active := true
+	defer if input_active {
+		input_destroy(&inp)
+	}
 	if seat_err := update_seat(&display, display.seat_capabilities); seat_err != nil {
 		fmt.eprintf("oshot: edit: input: %v\n", seat_err)
 		return 4
@@ -236,9 +246,27 @@ edit :: proc() -> int {
 		case .Cancel:
 			break loop
 		case .Copy:
-			// The text engine must not stay loaded while serving the clipboard.
+			bytes, ok := begin_copy(&display, &state, &inp, &clipboard)
+			if !ok {
+				break loop
+			}
+			for i in 0 ..< len(screens) {
+				screen_close(&display, &screens[i])
+			}
+			screens_active = false
+			input_set_repeat(&inp, false)
+			_ = linux.epoll_ctl(epfd, .DEL, inp.repeat_timer, nil)
 			text_engine_unload(&te)
-			exit_code = finish_copy(&display, &state, &inp, &clipboard, screens, epfd)
+			editor.destroy_heap(&state)
+			state_active = false
+			input_destroy(&inp)
+			input_active = false
+			vmem.arena_destroy(&arena)
+			arena_active = false
+			if serve_err := serve_clipboard(&display, &clipboard, epfd); serve_err != nil {
+				fmt.eprintf("oshot: copy failed: %v\n", serve_err)
+			}
+			delete(bytes)
 			break loop
 		case .Save:
 			if finish_save(&state, cfg) {

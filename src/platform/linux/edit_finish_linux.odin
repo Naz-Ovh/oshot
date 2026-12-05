@@ -39,42 +39,29 @@ load_settings :: proc() -> settings.Settings {
 	return s
 }
 
-// Exports the action rect and serves it on the clipboard; returns the exit code.
-@(private)
-finish_copy :: proc(
+// Exports and offers the action rect while the editor still has focus.
+@(private, require_results)
+begin_copy :: proc(
 	d: ^Display,
 	state: ^editor.State,
 	inp: ^Input,
 	clipboard: ^Clipboard,
-	screens: []Screen,
-	epfd: linux.Fd,
-) -> int {
+) -> (
+	[]byte,
+	bool,
+) {
 	rect := editor.action_rect(state)
 	bytes, export_err := editor.export_png(state, rect)
 	if export_err != nil {
 		fmt.eprintf("oshot: copy failed: %v\n", export_err)
-		return 0
+		return nil, false
 	}
-
-	// Offer the selection while the windows still have focus.
 	if offer_err := clipboard_offer(clipboard, d, bytes, inp.last_serial); offer_err != nil {
 		fmt.eprintf("oshot: copy failed: %v\n", offer_err)
 		delete(bytes)
-		return 0
+		return nil, false
 	}
-
-	for i in 0 ..< len(screens) {
-		screen_close(d, &screens[i])
-	}
-	// The session arena is destroyed by edit's defer; clipboard bytes use the heap allocator.
-
-	input_set_repeat(inp, false)
-	_ = linux.epoll_ctl(epfd, .DEL, inp.repeat_timer, nil)
-	if serve_err := serve_clipboard(d, clipboard, epfd); serve_err != nil {
-		fmt.eprintf("oshot: copy failed: %v\n", serve_err)
-	}
-	delete(bytes)
-	return 0
+	return bytes, true
 }
 
 // Serves clipboard requests until the source is cancelled or a signal arrives.
