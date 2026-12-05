@@ -85,7 +85,7 @@ blit_rect_over :: proc(dst: Pixels, dst_x, dst_y: i32, src: Pixels, src_rect: Re
 		return
 	}
 	for row in 0 ..< clip.h {
-		sy := sr.y + (clip.y - dy)
+		sy := sr.y + (clip.y - dy) + row
 		sx := sr.x + (clip.x - dx)
 		dst_row := dst.data[i64(clip.y + row) * i64(dst.stride) + i64(clip.x):][:clip.w]
 		src_row := src.data[i64(sy) * i64(src.stride) + i64(sx):][:clip.w]

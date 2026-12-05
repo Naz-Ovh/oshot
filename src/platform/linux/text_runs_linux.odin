@@ -9,9 +9,8 @@ import "core:strings"
 
 // Text_Engine wraps the lazily loaded font engine for the editor session.
 Text_Engine :: struct {
-	engine:   text.Engine,
-	loaded:   bool,
-	reported: bool, // first successful run logged once
+	engine: text.Engine,
+	loaded: bool,
 }
 
 // ensure loads the engine on first use.
@@ -131,15 +130,6 @@ apply_text_requests :: proc(
 			if err != nil {
 				fmt.eprintf("oshot: edit: text: %v\n", err)
 				continue
-			}
-			if !te.reported {
-				te.reported = true
-				fmt.eprintf(
-					"oshot: edit: text: %.0fpx -> %dx%d\n",
-					req.size_px,
-					r.bitmap.width,
-					r.bitmap.height,
-				)
 			}
 			ready[count] = r
 			evs[count] = r

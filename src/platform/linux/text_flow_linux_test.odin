@@ -47,6 +47,20 @@ test_editor_text_flow_draws :: proc(t: ^testing.T) {
 	run := &state.runs[int(u32(ts.run))]
 	testing.expect(t, len(run.bitmap.data) > 0)
 
+	// The glyph must be in the layer, not just in its own bitmap. A glyph's
+	// first row is empty, so a row-stride bug in the blit leaves this at 0.
+	bx := i32(ts.pos[0])
+	by := i32(ts.pos[1])
+	layer_pixels := 0
+	for y in by ..< by + run.bitmap.height {
+		for x in bx ..< bx + run.bitmap.width {
+			if state.layer.data[y * 64 + x] != 0 {
+				layer_pixels += 1
+			}
+		}
+	}
+	testing.expectf(t, layer_pixels > 10, "layer glyph pixels=%d", layer_pixels)
+
 	target_data, _ := make([]u32, 64 * 64, context.temp_allocator)
 	target := raster.Pixels {
 		data   = target_data,
