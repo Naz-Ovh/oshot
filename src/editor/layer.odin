@@ -4,7 +4,7 @@ import "../raster"
 
 // Redraws the layer inside r: clears it, then draws every alive shape whose bounds touch r, in order.
 rebuild_layer :: proc(s: ^State, r: raster.Rect) {
-	clipped := raster.rect_intersect(r, raster.pixels_bounds(s.image))
+	clipped := raster.rect_intersect(r, raster.pixels_bounds(s.layer))
 	if raster.rect_empty(clipped) {
 		return
 	}

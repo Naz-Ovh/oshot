@@ -22,7 +22,7 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 	shape := &s.shapes[index]
 	switch k in shape.kind {
 	case Blur_Shape:
-		blur := shape.kind.(Blur_Shape)
+		blur := k
 		free_cache(&blur.cache, s.bitmap_allocator)
 		blur.cache_valid = false
 		r := raster.rect_intersect(effect_rect(shape), raster.pixels_bounds(s.image))
@@ -34,9 +34,6 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 		if cache_err != nil {
 			shape.kind = blur
 			return
-		}
-		for &p in cache_data {
-			p = 0
 		}
 		cache := raster.Pixels {
 			data   = cache_data,
@@ -55,7 +52,7 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 		blur.cache_valid = true
 		shape.kind = blur
 	case Pixelate_Shape:
-		pix := shape.kind.(Pixelate_Shape)
+		pix := k
 		free_cache(&pix.cache, s.bitmap_allocator)
 		pix.cache_valid = false
 		r := raster.rect_intersect(effect_rect(shape), raster.pixels_bounds(s.image))
@@ -67,9 +64,6 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 		if cache_err != nil {
 			shape.kind = pix
 			return
-		}
-		for &p in cache_data {
-			p = 0
 		}
 		cache := raster.Pixels {
 			data   = cache_data,

@@ -84,6 +84,7 @@ gnome_remove :: proc() -> Error {
 
 // Writes metadata.json and extension.js into ext_dir, rewriting only those that differ.
 @(private)
+@(require_results)
 install_extension_files :: proc(ext_dir: string) -> (result: Gnome_Setup_Result, err: os.Error) {
 	names := [2]string{"metadata.json", "extension.js"}
 	contents := [2]string{GNOME_METADATA, GNOME_EXTENSION}
@@ -111,6 +112,7 @@ install_extension_files :: proc(ext_dir: string) -> (result: Gnome_Setup_Result,
 
 // Writes the oshot-path file beside the extension; a changed path counts as an update.
 @(private)
+@(require_results)
 install_extension_path :: proc(
 	ext_dir: string,
 	result: Gnome_Setup_Result,
@@ -149,6 +151,7 @@ install_extension_path :: proc(
 
 // Creates the settings file with the default text when it is missing; never overwrites.
 @(private)
+@(require_results)
 ensure_settings_file :: proc() -> Error {
 	path, path_ok := settings_path(context.temp_allocator)
 	if !path_ok {
@@ -177,6 +180,7 @@ ensure_settings_file :: proc() -> Error {
 
 // Adds the extension to enabled-extensions, removes it from disabled-extensions, and turns user extensions on.
 @(private)
+@(require_results)
 enable_extension :: proc() -> Error {
 	message, enabled := update_gsettings_list(
 		"org.gnome.shell",

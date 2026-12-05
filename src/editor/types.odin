@@ -156,6 +156,7 @@ Shape_Known :: struct {
 }
 
 // Prepares a state over image; screens are the monitor slices.
+@(require_results)
 init :: proc(
 	s: ^State,
 	image: raster.Pixels,
@@ -167,6 +168,9 @@ init :: proc(
 	err: runtime.Allocator_Error,
 ) {
 	s^ = {}
+	defer if err != nil {
+		destroy(s, allocator)
+	}
 	s.image = image
 	s.screen_count = min(len(screens), MAX_SCREENS)
 	for r, i in screens {

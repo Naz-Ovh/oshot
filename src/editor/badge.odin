@@ -9,8 +9,8 @@ next_badge_number :: proc(s: ^State) -> u32 {
 		if !shape.alive {
 			continue
 		}
-		if _, is_badge := shape.kind.(Badge_Shape); is_badge {
-			highest = max(highest, shape.kind.(Badge_Shape).number)
+		if badge, is_badge := shape.kind.(Badge_Shape); is_badge {
+			highest = max(highest, badge.number)
 		}
 	}
 	return highest + 1

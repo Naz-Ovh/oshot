@@ -223,6 +223,7 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 	k := s.drawing
 	s.drawing = Shape_Known{}
 	previous := s.handoff_previous
+	s.handoff_previous = {}
 	if k.kind == .Pen || k.kind == .Marker {
 		if k.count < 2 {
 			dirty := points_bounds_of_recovered(s, k.first, k.count)

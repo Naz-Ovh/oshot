@@ -48,6 +48,7 @@ Text_Typing :: struct {
 NO_RUN :: Text_Run_Id(0xFFFF_FFFF)
 
 // Allocates the append-only run and text-byte storage.
+@(require_results)
 runs_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocator_Error {
 	s.runs = make([dynamic]Text_Run, 0, 64, allocator) or_return
 	s.text_bytes = make([dynamic]u8, 0, 4096, allocator) or_return
@@ -320,6 +321,9 @@ int_text :: proc(n: u32) -> string {
 		}
 	}
 	out := make([]u8, len(buf) - pos, context.temp_allocator)
+	if out == nil {
+		return ""
+	}
 	copy(out, buf[pos:])
 	return string(out)
 }

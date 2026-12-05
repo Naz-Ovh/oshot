@@ -549,7 +549,7 @@ draw_polyline :: proc(
 }
 
 // Ensures the shapes/points/mask/layer slices exist, allocated from init's allocator.
-@(private)
+@(private, require_results)
 shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocator_Error {
 	s.shapes = make([dynamic]Shape, 0, 256, allocator) or_return
 	s.points = make([dynamic]Point, 0, 8192, allocator) or_return

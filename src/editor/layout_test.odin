@@ -35,13 +35,14 @@ test_surface_to_image_scale_two :: proc(t: ^testing.T) {
 @(test)
 test_screen_for :: proc(t: ^testing.T) {
 	s: State
-	init(
+	init_err := init(
 		&s,
 		raster.Pixels{},
 		[]raster.Rect{{0, 0, 100, 100}, {100, 0, 100, 100}},
 		1,
 		context.temp_allocator,
 	)
+	testing.expect(t, init_err == nil)
 	testing.expect_value(t, screen_for(&s, {50, 50}), raster.Rect{0, 0, 100, 100})
 	testing.expect_value(t, screen_for(&s, {150, 50}), raster.Rect{100, 0, 100, 100})
 }

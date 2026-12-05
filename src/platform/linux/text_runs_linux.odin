@@ -14,6 +14,7 @@ Text_Engine :: struct {
 }
 
 // ensure loads the engine on first use.
+@(require_results)
 ensure_text_engine :: proc(t: ^Text_Engine) -> text.Error {
 	if t.loaded {
 		return nil
@@ -119,7 +120,6 @@ apply_text_requests :: proc(
 ) {
 	pending := requests
 	for len(pending) > 0 {
-		ready: [editor.MAX_TEXT_REQUESTS]editor.Text_Ready
 		evs: [editor.MAX_TEXT_REQUESTS]editor.Event
 		count := 0
 		for req in pending {
@@ -131,7 +131,6 @@ apply_text_requests :: proc(
 				fmt.eprintf("oshot: edit: text: %v\n", err)
 				continue
 			}
-			ready[count] = r
 			evs[count] = r
 			count += 1
 		}
