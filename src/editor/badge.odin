@@ -37,14 +37,40 @@ badge_number_color :: proc(fill: u32) -> u32 {
 }
 
 // Draws a badge: a filled circle in the shape color with the number centered.
-draw_badge_shape :: proc(s: ^State, shape: ^Shape, k: Badge_Shape, dst: raster.Pixels) {
-	cx := k.center[0] + shape.offset[0]
-	cy := k.center[1] + shape.offset[1]
+draw_badge_shape :: proc(
+	s: ^State,
+	shape: ^Shape,
+	k: Badge_Shape,
+	dst: raster.Pixels,
+	offset: Point,
+	clip: raster.Rect,
+) {
+	cx := k.center[0] + offset[0]
+	cy := k.center[1] + offset[1]
 	r := badge_radius(s, shape.style.width)
 	circle := raster.mask_ellipse_filled(s.mask, {cx, cy}, r)
-	raster.blend_mask(dst, s.mask, circle, raster.premultiply(shape.style.color))
+	raster.blend_mask(
+		dst,
+		s.mask,
+		raster.rect_intersect(circle, clip),
+		raster.premultiply(shape.style.color),
+	)
+	raster.mask_clear(s.mask, circle)
 	// The run holds the number, its color already baked in by the backend.
 	x := i32(cx) - run_width(s, k.run) / 2
 	y := i32(cy) - run_height(s, k.run) / 2
-	draw_run_bitmap(s, k.run, dst, x, y)
+	index := int(u32(k.run))
+	if index < len(s.runs) {
+		bitmap := s.runs[index].bitmap
+		area := raster.rect_intersect(clip, raster.Rect{x, y, bitmap.width, bitmap.height})
+		if !raster.rect_empty(area) {
+			raster.blit_rect_over(
+				dst,
+				area.x,
+				area.y,
+				bitmap,
+				raster.Rect{area.x - x, area.y - y, area.w, area.h},
+			)
+		}
+	}
 }

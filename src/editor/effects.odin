@@ -24,7 +24,8 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 	case Blur_Shape:
 		blur := shape.kind.(Blur_Shape)
 		free_cache(&blur.cache, s.bitmap_allocator)
-		r := effect_rect(shape)
+		blur.cache_valid = false
+		r := raster.rect_intersect(effect_rect(shape), raster.pixels_bounds(s.image))
 		if raster.rect_empty(r) {
 			shape.kind = blur
 			return
@@ -44,6 +45,11 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 			stride = r.w,
 		}
 		scratch := ensure_blur_scratch(s, r, blur_radius(shape.style.width))
+		if scratch == nil {
+			delete(cache_data, s.bitmap_allocator)
+			shape.kind = blur
+			return
+		}
 		raster.blur_rect(cache, s.image, r, blur_radius(shape.style.width), scratch)
 		blur.cache = cache
 		blur.cache_valid = true
@@ -51,7 +57,8 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 	case Pixelate_Shape:
 		pix := shape.kind.(Pixelate_Shape)
 		free_cache(&pix.cache, s.bitmap_allocator)
-		r := effect_rect(shape)
+		pix.cache_valid = false
+		r := raster.rect_intersect(effect_rect(shape), raster.pixels_bounds(s.image))
 		if raster.rect_empty(r) {
 			shape.kind = pix
 			return
@@ -134,37 +141,68 @@ ensure_blur_scratch :: proc(s: ^State, r: raster.Rect, radius: i32) -> []u32 {
 }
 
 // draw_effect_outline draws a dashed rectangle to show an effect region while dragging.
-draw_effect_outline :: proc(s: ^State, dst: raster.Pixels, r: raster.Rect) {
+draw_effect_outline :: proc(s: ^State, dst: raster.Pixels, r, clip: raster.Rect) {
 	if raster.rect_empty(r) {
 		return
 	}
 	thickness := max(1, i32(2 * s.ui_scale))
-	period := i32(8 * s.ui_scale)
+	period := max(2, i32(8 * s.ui_scale))
 	color := u32(0xFFFF_FFFF)
 	for x := r.x; x < r.x + r.w; x += period {
 		w := min(period / 2, r.x + r.w - x)
-		raster.fill_rect(dst, raster.Rect{x, r.y, w, thickness}, color)
-		raster.fill_rect(dst, raster.Rect{x, r.y + r.h - thickness, w, thickness}, color)
+		raster.fill_rect(
+			dst,
+			raster.rect_intersect(raster.Rect{x, r.y, w, thickness}, clip),
+			color,
+		)
+		raster.fill_rect(
+			dst,
+			raster.rect_intersect(raster.Rect{x, r.y + r.h - thickness, w, thickness}, clip),
+			color,
+		)
 	}
 	for y := r.y; y < r.y + r.h; y += period {
 		h := min(period / 2, r.y + r.h - y)
-		raster.fill_rect(dst, raster.Rect{r.x, y, thickness, h}, color)
-		raster.fill_rect(dst, raster.Rect{r.x + r.w - thickness, y, thickness, h}, color)
+		raster.fill_rect(
+			dst,
+			raster.rect_intersect(raster.Rect{r.x, y, thickness, h}, clip),
+			color,
+		)
+		raster.fill_rect(
+			dst,
+			raster.rect_intersect(raster.Rect{r.x + r.w - thickness, y, thickness, h}, clip),
+			color,
+		)
 	}
 }
 
 // Copies an effect's cache into dst at the rect's position (opaque pixels).
-draw_effect_cache :: proc(dst: raster.Pixels, cache: raster.Pixels, r: raster.Rect) {
-	if len(cache.data) == 0 || raster.rect_empty(r) {
+draw_effect_cache :: proc(
+	dst: raster.Pixels,
+	cache: raster.Pixels,
+	r: raster.Rect,
+	origin: [2]i32,
+	image_bounds, clip: raster.Rect,
+) {
+	image_local := raster.Rect {
+		image_bounds.x - origin[0],
+		image_bounds.y - origin[1],
+		image_bounds.w,
+		image_bounds.h,
+	}
+	cache_rect := raster.rect_intersect(r, image_local)
+	area := raster.rect_intersect(
+		raster.rect_intersect(cache_rect, clip),
+		raster.pixels_bounds(dst),
+	)
+	if raster.rect_empty(area) || len(cache.data) == 0 {
 		return
 	}
-	clip := raster.rect_intersect(raster.pixels_bounds(dst), r)
-	if raster.rect_empty(clip) {
-		return
-	}
-	for y in 0 ..< clip.h {
-		src_row := cache.data[i64(y) * i64(cache.stride):][:clip.w]
-		dst_row := dst.data[i64(clip.y + y) * i64(dst.stride) + i64(clip.x):][:clip.w]
-		copy(dst_row, src_row)
-	}
+	raster.copy_rect(
+		dst,
+		area.x,
+		area.y,
+		cache,
+		raster.Rect{area.x - cache_rect.x, area.y - cache_rect.y, area.w, area.h},
+	)
 }

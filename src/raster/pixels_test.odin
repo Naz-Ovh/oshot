@@ -91,8 +91,8 @@ test_copy_rect_source_clip :: proc(t: ^testing.T) {
 	src := Pixels{data[:], 3, 3, 3}
 	dst := Pixels{dst_data[:], 3, 3, 3}
 
-	// Ask for more than the source holds; only the 3x3 source is copied.
+	// The clipped source retains its offset in the destination.
 	copy_rect(dst, 0, 0, src, Rect{-2, -2, 10, 10})
-	testing.expect_value(t, dst_data[0], u32(1))
-	testing.expect_value(t, dst_data[8], u32(9))
+	testing.expect_value(t, dst_data[0], u32(0))
+	testing.expect_value(t, dst_data[8], u32(1))
 }

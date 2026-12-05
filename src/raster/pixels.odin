@@ -71,12 +71,14 @@ copy_rect :: proc(dst: Pixels, dst_x, dst_y: i32, src: Pixels, src_rect: Rect) {
 	if rect_empty(source) {
 		return
 	}
-	dest := rect_intersect(pixels_bounds(dst), Rect{dst_x, dst_y, source.w, source.h})
+	dx := dst_x + (source.x - src_rect.x)
+	dy := dst_y + (source.y - src_rect.y)
+	dest := rect_intersect(pixels_bounds(dst), Rect{dx, dy, source.w, source.h})
 	if rect_empty(dest) {
 		return
 	}
-	skip_x := dest.x - dst_x
-	skip_y := dest.y - dst_y
+	skip_x := dest.x - dx
+	skip_y := dest.y - dy
 	width_bytes := int(dest.w) * 4
 	for row in 0 ..< int(dest.h) {
 		src_index := i64(source.y + skip_y + i32(row)) * i64(src.stride) + i64(source.x + skip_x)

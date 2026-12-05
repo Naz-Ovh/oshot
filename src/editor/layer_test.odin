@@ -33,3 +33,21 @@ test_rebuild_partial_region :: proc(t: ^testing.T) {
 	rebuild_layer(&s, raster.Rect{0, 0, 30, 30})
 	testing.expect(t, s.layer.data[60 * 100 + 75] != 0)
 }
+
+@(test)
+test_partial_rebuild_preserves_marker_outside_clip :: proc(t: ^testing.T) {
+	s := test_state(100, 100)
+	s.tool = .Marker
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {10, 50}, pressed = true},
+			Pointer_Move{pos = {90, 50}},
+			Pointer_Button{pos = {90, 50}, pressed = false},
+		},
+	)
+	before := s.layer.data[50 * 100 + 70]
+	rebuild_layer(&s, raster.Rect{10, 40, 20, 20})
+	testing.expect(t, before != 0)
+	testing.expect_value(t, s.layer.data[50 * 100 + 70], before)
+}

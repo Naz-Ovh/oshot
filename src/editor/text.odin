@@ -363,7 +363,13 @@ draw_run_bitmap :: proc(s: ^State, id: Text_Run_Id, dst: raster.Pixels, x, y: i3
 }
 
 // Draws a text shape's cached bitmap at its position.
-draw_text_shape :: proc(s: ^State, k: Text_Shape, dst: raster.Pixels, offset: Point) {
+draw_text_shape :: proc(
+	s: ^State,
+	k: Text_Shape,
+	dst: raster.Pixels,
+	offset: Point,
+	clip: raster.Rect,
+) {
 	index := int(u32(k.run))
 	if index >= len(s.runs) {
 		return
@@ -374,7 +380,16 @@ draw_text_shape :: proc(s: ^State, k: Text_Shape, dst: raster.Pixels, offset: Po
 	}
 	x := i32(k.pos[0] + offset[0])
 	y := i32(k.pos[1] + offset[1])
-	raster.blit_over(dst, x, y, run.bitmap)
+	area := raster.rect_intersect(clip, raster.Rect{x, y, run.bitmap.width, run.bitmap.height})
+	if !raster.rect_empty(area) {
+		raster.blit_rect_over(
+			dst,
+			area.x,
+			area.y,
+			run.bitmap,
+			raster.Rect{area.x - x, area.y - y, area.w, area.h},
+		)
+	}
 }
 
 // Returns the dirty rect covering every shape that uses a run (after its bitmap arrives).

@@ -30,17 +30,14 @@ blur_rect :: proc(dst: Pixels, src: Pixels, r: Rect, radius: i32, scratch: []u32
 		box_blur_h(a, b, i32(gw), i32(gh), radius)
 		box_blur_v(b, a, i32(gw), i32(gh), radius)
 	}
-	// Copy the inner area (r) out, mapping r to grown coordinates.
-	for y in 0 ..< int(r.h) {
-		gy := int(r.y - grown.y) + y
-		if gy < 0 || gy >= gh {
-			continue
-		}
-		src_off := gy * gw + int(r.x - grown.x)
-		dst_row := dst.data[i64(y) * i64(dst.stride):][:r.w]
-		for x in 0 ..< int(r.w) {
-			dst_row[x] = a[src_off + x]
-		}
+	// Copy the overlapping source and destination area with the original rect's offset.
+	area := rect_intersect(r, grown)
+	dst_bounds := Rect{r.x, r.y, dst.width, dst.height}
+	area = rect_intersect(area, dst_bounds)
+	for y in area.y ..< area.y + area.h {
+		src_off := int(y - grown.y) * gw + int(area.x - grown.x)
+		dst_off := int(y - r.y) * int(dst.stride) + int(area.x - r.x)
+		copy(dst.data[dst_off:][:area.w], a[src_off:][:area.w])
 	}
 }
 
@@ -130,7 +127,10 @@ pixelate_rect :: proc(dst: Pixels, src: Pixels, r: Rect, block: i32) {
 	if rect_empty(r) || block <= 0 {
 		return
 	}
-	clipped := rect_intersect(r, pixels_bounds(src))
+	clipped := rect_intersect(
+		rect_intersect(r, pixels_bounds(src)),
+		Rect{r.x, r.y, dst.width, dst.height},
+	)
 	if rect_empty(clipped) {
 		return
 	}
@@ -155,7 +155,8 @@ pixelate_rect :: proc(dst: Pixels, src: Pixels, r: Rect, block: i32) {
 				((sum[1] + total / 2) / total) << 8 |
 				((sum[0] + total / 2) / total)
 			for yy in 0 ..< ch {
-				drow := dst.data[i64(y + yy) * i64(dst.stride) + i64(x):][:cw]
+				drow := dst.data[i64(clipped.y - r.y + y + yy) * i64(dst.stride) +
+				i64(clipped.x - r.x + x):][:cw]
 				for xx in 0 ..< len(drow) {
 					drow[xx] = avg
 				}

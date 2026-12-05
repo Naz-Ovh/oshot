@@ -134,3 +134,21 @@ test_pixelate_alpha_opaque :: proc(t: ^testing.T) {
 		testing.expect_value(t, p, u32(0xFF20_4060))
 	}
 }
+
+@(test)
+test_effects_clip_outside_source_and_destination :: proc(t: ^testing.T) {
+	src := effect_image(4, 4)
+	for &p in src.data {p = 0xFF12_3456}
+	rects := [4]Rect{{-2, -2, 4, 4}, {2, -2, 4, 4}, {-2, 2, 4, 4}, {2, 2, 4, 4}}
+	for r in rects {
+		dst := effect_image(4, 4)
+		scratch, _ := make([]u32, 32, context.temp_allocator)
+		blur_rect(dst, src, r, 1, scratch)
+		x := max(0, -r.x)
+		y := max(0, -r.y)
+		testing.expect_value(t, dst.data[y * dst.stride + x], u32(0xFF12_3456))
+		dst = effect_image(4, 4)
+		pixelate_rect(dst, src, r, 2)
+		testing.expect_value(t, dst.data[y * dst.stride + x], u32(0xFF12_3456))
+	}
+}

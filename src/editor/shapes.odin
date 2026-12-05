@@ -420,27 +420,42 @@ draw_shape_value :: proc(
 		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, shape.style.width * 2)
 		color = raster.premultiply((shape.style.color & 0x00FF_FFFF) | 0x6600_0000)
 	case Text_Shape:
-		draw_text_shape(s, k, dst, shape.offset)
+		draw_text_shape(s, k, dst, {ox, oy}, clip)
 		return
 	case Badge_Shape:
-		draw_badge_shape(s, shape, k, dst)
+		draw_badge_shape(s, shape, k, dst, {ox, oy}, clip)
 		return
 	case Blur_Shape:
 		if !k.cache_valid {
-			draw_effect_outline(s, dst, rect_of(k.a, k.b, shape.offset))
+			draw_effect_outline(s, dst, rect_of(k.a, k.b, {ox, oy}), clip)
 			return
 		}
-		draw_effect_cache(dst, k.cache, rect_of(k.a, k.b, shape.offset))
+		draw_effect_cache(
+			dst,
+			k.cache,
+			rect_of(k.a, k.b, {ox, oy}),
+			origin,
+			raster.pixels_bounds(s.image),
+			clip,
+		)
 		return
 	case Pixelate_Shape:
 		if !k.cache_valid {
-			draw_effect_outline(s, dst, rect_of(k.a, k.b, shape.offset))
+			draw_effect_outline(s, dst, rect_of(k.a, k.b, {ox, oy}), clip)
 			return
 		}
-		draw_effect_cache(dst, k.cache, rect_of(k.a, k.b, shape.offset))
+		draw_effect_cache(
+			dst,
+			k.cache,
+			rect_of(k.a, k.b, {ox, oy}),
+			origin,
+			raster.pixels_bounds(s.image),
+			clip,
+		)
 		return
 	}
-	raster.blend_mask(dst, mask, bounds, color)
+	raster.blend_mask(dst, mask, raster.rect_intersect(bounds, clip), color)
+	raster.mask_clear(mask, bounds)
 }
 
 // Draws an arrow shaft and head into the mask, returning the union bounds.
