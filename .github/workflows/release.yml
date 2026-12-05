@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish
+        required: true
+        type: string
+
+jobs:
+  linux-amd64:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      ODIN_RELEASE: dev-2026-12
+      ODIN_VERSION: dev-2026-12-nightly:709b1cf
+      ODIN_SHA256: ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01
+      JUST_VERSION: 1.59.0
+      JUST_SHA256: 409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e
+      NFPM_VERSION: v2.49.0
+    steps:
+      - name: Validate the SemVer tag
+        id: version
+        env:
+          LC_ALL: C
+        run: |
+          number='(0|[1-9][0-9]*)'
+          prerelease_id="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          build_id='[0-9A-Za-z-]+'
+          semver="^v$number\.$number\.$number(-$prerelease_id(\.$prerelease_id)*)?(\+$build_id(\.$build_id)*)?$"
+          if [[ ! "$RELEASE_TAG" =~ $semver ]]; then
+            printf 'Expected a v-prefixed SemVer tag, got %s\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          version_without_build=${RELEASE_TAG%%+*}
+          prerelease=false
+          if [[ "$version_without_build" == *-* ]]; then
+            prerelease=true
+          fi
+          printf 'prerelease=%s\n' "$prerelease" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install build and test libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-20 lld-20 fontconfig \
+            libfontconfig1 libfreetype6 libharfbuzz0b libxkbcommon0 \
+            fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          # ThinLTO needs the LLVM major version used by this Odin release.
+          printf '%s\n' /usr/lib/llvm-20/bin >> "$GITHUB_PATH"
+
+      - name: Verify and extract Odin and just
+        run: |
+          odin_archive="$RUNNER_TEMP/odin.tar.gz"
+          just_archive="$RUNNER_TEMP/just.tar.gz"
+          odin_dir="$RUNNER_TEMP/odin"
+          just_dir="$RUNNER_TEMP/just"
+          curl --fail --silent --show-error --location --retry 3 --output "$odin_archive" \
+            "https://github.com/odin-lang/Odin/releases/download/$ODIN_RELEASE/odin-linux-amd64-$ODIN_RELEASE.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$just_archive" \
+            "https://github.com/casey/just/releases/download/$JUST_VERSION/just-$JUST_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          printf '%s  %s\n' "$ODIN_SHA256" "$odin_archive" "$JUST_SHA256" "$just_archive" | sha256sum --check
+          mkdir -p "$odin_dir" "$just_dir"
+          tar -xzf "$odin_archive" -C "$odin_dir" --strip-components=1
+          tar -xzf "$just_archive" -C "$just_dir" just
+          odin_version=$("$odin_dir/odin" version)
+          printf '%s\n' "$odin_version"
+          [[ "$odin_version" == *" version $ODIN_VERSION" ]]
+          printf '%s\n' "$odin_dir" "$just_dir" >> "$GITHUB_PATH"
+
+      - name: Install nFPM
+        run: |
+          go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@${NFPM_VERSION}"
+          printf '%s\n' "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Check and test
+        run: |
+          just check
+          just test
+
+      - name: Build release archives and packages
+        run: |
+          clang --version
+          ld.lld --version
+          just package amd64 "$RELEASE_TAG"
+          (
+            cd dist
+            sha256sum *.tar.gz *.deb *.rpm *.pkg.tar.zst > checksums.txt
+          )
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "$RELEASE_TAG" --prerelease="$PRERELEASE" \
+            -- "$RELEASE_TAG" dist/*.tar.gz dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/checksums.txt

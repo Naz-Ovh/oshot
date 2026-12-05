@@ -1,6 +1,9 @@
 # Build output (`just build` / `just release`)
 /build/
 
+# Release archives and packages (`just package`)
+/dist/
+
 # Binaries left by a bare `odin build src` (named after the package dir)
 *.exe
 *.bin

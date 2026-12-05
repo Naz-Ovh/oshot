@@ -1,0 +1,47 @@
+name: oshot
+arch: "${ARCH}"
+platform: linux
+version: "${VERSION}"
+section: graphics
+priority: optional
+maintainer: "Naz-Ovh <hi@naz.ovh>"
+description: |
+  Screenshot and annotation tool for GNOME on Wayland.
+  Press one hotkey for an instant screen freeze, drag a region, annotate, and copy or save.
+homepage: https://github.com/Naz-Ovh/oshot
+license: MIT
+
+contents:
+  - src: ./dist/oshot_linux_${ARCH}/oshot
+    dst: /usr/bin/oshot
+    file_info:
+      mode: 0755
+
+scripts:
+  postinstall: ./packaging/scripts/postinstall.sh
+  postremove: ./packaging/scripts/postremove.sh
+
+overrides:
+  deb:
+    depends:
+      - libxkbcommon0
+      - libfontconfig1
+      - libfreetype6
+      - libharfbuzz0b
+    recommends:
+      - libglib2.0-bin
+  rpm:
+    depends:
+      - libxkbcommon
+      - fontconfig
+      - freetype
+      - harfbuzz
+    recommends:
+      - glib2
+  archlinux:
+    depends:
+      - libxkbcommon
+      - fontconfig
+      - freetype2
+      - harfbuzz
+      - glib2
