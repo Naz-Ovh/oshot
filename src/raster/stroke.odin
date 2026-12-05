@@ -46,6 +46,9 @@ mask_bounds :: proc "contextless" (m: Mask, x0, y0, x1, y1: f32) -> Rect {
 
 // Draws a thick segment with round caps into the mask; returns the touched box.
 mask_capsule :: proc(m: Mask, a, b: [2]f32, radius: f32) -> Rect {
+	if radius <= 0 {
+		return {}
+	}
 	pad := radius + 1
 	bounds := mask_bounds(
 		m,
@@ -54,7 +57,7 @@ mask_capsule :: proc(m: Mask, a, b: [2]f32, radius: f32) -> Rect {
 		max(a[0], b[0]) + pad,
 		max(a[1], b[1]) + pad,
 	)
-	if rect_empty(bounds) || radius <= 0 {
+	if rect_empty(bounds) {
 		return bounds
 	}
 	dx := b[0] - a[0]
@@ -70,7 +73,11 @@ mask_capsule :: proc(m: Mask, a, b: [2]f32, radius: f32) -> Rect {
 			}
 			cx := a[0] + t * dx
 			cy := a[1] + t * dy
-			dist := math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy))
+			dist2 := (px - cx) * (px - cx) + (py - cy) * (py - cy)
+			if dist2 >= (radius + 1) * (radius + 1) {
+				continue
+			}
+			dist := math.sqrt(dist2)
 			mask_put(m, x, y, edge_coverage(dist - radius))
 		}
 	}
@@ -96,12 +103,17 @@ mask_rect :: proc(m: Mask, r: [4]f32, half_width: f32) -> Rect {
 	x0, y0, x1, y1 := min(r[0], r[2]), min(r[1], r[3]), max(r[0], r[2]), max(r[1], r[3])
 	for y in bounds.y ..< bounds.y + bounds.h {
 		py := f32(y) + 0.5
-		for x in bounds.x ..< bounds.x + bounds.w {
+		x := bounds.x
+		for x < bounds.x + bounds.w {
 			px := f32(x) + 0.5
+			if py > y0 + pad && py < y1 - pad && px > x0 + pad && px < x1 - pad {
+				x = max(x + 1, i32(math.floor(x1 - pad - 0.5)))
+				continue
+			}
 			// Distance to the outline: min of distance to each of the four edges.
 			edge := min(abs(px - x0), abs(px - x1), abs(py - y0), abs(py - y1))
 			inside := px >= x0 && px <= x1 && py >= y0 && py <= y1
-			d := edge if inside else max(edge, 0) + 0.0
+			d := edge
 			// Outside the rectangle, push distance up so only the near edge shows.
 			if !inside {
 				d = math.sqrt(
@@ -109,10 +121,12 @@ mask_rect :: proc(m: Mask, r: [4]f32, half_width: f32) -> Rect {
 					(py - clamp(py, y0, y1)) * (py - clamp(py, y0, y1)),
 				)
 				if d > half_width + 1 {
+					x += 1
 					continue
 				}
 			}
 			mask_put(m, x, y, edge_coverage(d - half_width))
+			x += 1
 		}
 	}
 	return bounds

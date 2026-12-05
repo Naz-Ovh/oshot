@@ -50,16 +50,16 @@ box_blur_h :: proc(src, dst: []u32, w, h, radius: i32) {
 	}
 	window := 2 * radius + 1
 	for y in 0 ..< h {
-		row := src[y * w:][:w]
-		out := dst[y * w:][:w]
-		sum: [4]i32
-		for k in 0 ..< 4 {
+		row := src[int(y) * int(w):][:w]
+		out := dst[int(y) * int(w):][:w]
+		sum: [3]i32
+		for k in 0 ..< 3 {
 			sum[k] = 0
 		}
 		// Prime the window [-radius, radius] with clamping.
 		for i := -radius; i <= radius; i += 1 {
 			pixel := row[int(clampi(i, 0, w - 1))]
-			for k in 0 ..< 4 {
+			for k in 0 ..< 3 {
 				sum[k] += i32((pixel >> uint(k * 8)) & 0xFF)
 			}
 		}
@@ -67,7 +67,7 @@ box_blur_h :: proc(src, dst: []u32, w, h, radius: i32) {
 			out[x] = pack_avg(sum, window)
 			enter := row[int(clampi(x + radius + 1, 0, w - 1))]
 			leave := row[int(clampi(x - radius, 0, w - 1))]
-			for k in 0 ..< 4 {
+			for k in 0 ..< 3 {
 				sum[k] += i32((enter >> uint(k * 8)) & 0xFF) - i32((leave >> uint(k * 8)) & 0xFF)
 			}
 		}
@@ -82,20 +82,27 @@ box_blur_v :: proc(src, dst: []u32, w, h, radius: i32) {
 		return
 	}
 	window := 2 * radius + 1
-	for x in 0 ..< w {
-		sum: [4]i32
+	for tile := i32(0); tile < w; tile += 16 {
+		count := min(16, w - tile)
+		sums: [16][3]i32
 		for i := -radius; i <= radius; i += 1 {
-			pixel := src[int(clampi(i, 0, h - 1)) * int(w) + int(x)]
-			for k in 0 ..< 4 {
-				sum[k] += i32((pixel >> uint(k * 8)) & 0xFF)
+			row := int(clampi(i, 0, h - 1)) * int(w) + int(tile)
+			for x in 0 ..< count {
+				pixel := src[row + int(x)]
+				for k in 0 ..< 3 {sums[x][k] += i32((pixel >> uint(k * 8)) & 0xFF)}
 			}
 		}
 		for y in 0 ..< h {
-			dst[y * w + x] = pack_avg(sum, window)
-			enter := src[int(clampi(y + radius + 1, 0, h - 1)) * int(w) + int(x)]
-			leave := src[int(clampi(y - radius, 0, h - 1)) * int(w) + int(x)]
-			for k in 0 ..< 4 {
-				sum[k] += i32((enter >> uint(k * 8)) & 0xFF) - i32((leave >> uint(k * 8)) & 0xFF)
+			row := int(y) * int(w) + int(tile)
+			enter := int(clampi(y + radius + 1, 0, h - 1)) * int(w) + int(tile)
+			leave := int(clampi(y - radius, 0, h - 1)) * int(w) + int(tile)
+			for x in 0 ..< count {
+				dst[row + int(x)] = pack_avg(sums[x], window)
+				for k in 0 ..< 3 {
+					sums[x][k] +=
+						i32((src[enter + int(x)] >> uint(k * 8)) & 0xFF) -
+						i32((src[leave + int(x)] >> uint(k * 8)) & 0xFF)
+				}
 			}
 		}
 	}
@@ -103,7 +110,7 @@ box_blur_v :: proc(src, dst: []u32, w, h, radius: i32) {
 
 // pack_avg builds an opaque ARGB pixel from per-channel sums divided by count.
 @(private)
-pack_avg :: proc(sum: [4]i32, count: i32) -> u32 {
+pack_avg :: proc(sum: [3]i32, count: i32) -> u32 {
 	r := u32(max(0, (sum[2] + count / 2) / count))
 	g := u32(max(0, (sum[1] + count / 2) / count))
 	b := u32(max(0, (sum[0] + count / 2) / count))
