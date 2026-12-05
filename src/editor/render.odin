@@ -27,7 +27,7 @@ render :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, area: raster.Re
 		live: Shape = live_shape(s)
 		draw_shape_value(s, &live, s.layer, {0, 0}, live_bounds)
 	}
-	raster.composite_rect(target, s.layer, local)
+	raster.blit_rect_over(target, local.x, local.y, s.layer, source)
 	if !raster.rect_empty(live_bounds) {
 		// Restore the layer to committed-only so the next screen and export are clean.
 		rebuild_layer(s, live_bounds)

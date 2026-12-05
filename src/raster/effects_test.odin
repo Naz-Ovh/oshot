@@ -9,6 +9,20 @@ effect_image :: proc(w, h: i32) -> Pixels {
 }
 
 @(test)
+test_blit_rect_over_offset :: proc(t: ^testing.T) {
+	dst := effect_image(8, 8)
+	src := effect_image(4, 4)
+	for &p in src.data {
+		p = 0xFFFF_FFFF
+	}
+	blit_rect_over(dst, 2, 2, src, Rect{0, 0, 4, 4})
+	testing.expect_value(t, dst.data[2 * 8 + 2], u32(0xFFFF_FFFF))
+	testing.expect_value(t, dst.data[5 * 8 + 5], u32(0xFFFF_FFFF))
+	testing.expect_value(t, dst.data[0], u32(0))
+	testing.expect_value(t, dst.data[7 * 8 + 7], u32(0))
+}
+
+@(test)
 test_blur_uniform_stays_uniform :: proc(t: ^testing.T) {
 	src := effect_image(16, 16)
 	for &p in src.data {

@@ -69,16 +69,26 @@ composite_rect :: proc(dst: Pixels, layer: Pixels, r: Rect) {
 
 // blit_over composites a standalone premultiplied bitmap into dst at (x, y).
 blit_over :: proc(dst: Pixels, x, y: i32, src: Pixels) {
-	clip := rect_intersect(
-		rect_intersect(pixels_bounds(dst), pixels_bounds(src)),
-		Rect{x, y, src.width, src.height},
-	)
+	blit_rect_over(dst, x, y, src, Rect{0, 0, src.width, src.height})
+}
+
+// blit_rect_over composites a premultiplied source rect into dst at (dst_x, dst_y).
+blit_rect_over :: proc(dst: Pixels, dst_x, dst_y: i32, src: Pixels, src_rect: Rect) {
+	sr := rect_intersect(src_rect, pixels_bounds(src))
+	if rect_empty(sr) {
+		return
+	}
+	dx := dst_x + (sr.x - src_rect.x)
+	dy := dst_y + (sr.y - src_rect.y)
+	clip := rect_intersect(Rect{dx, dy, sr.w, sr.h}, pixels_bounds(dst))
 	if rect_empty(clip) {
 		return
 	}
 	for row in 0 ..< clip.h {
+		sy := sr.y + (clip.y - dy)
+		sx := sr.x + (clip.x - dx)
 		dst_row := dst.data[i64(clip.y + row) * i64(dst.stride) + i64(clip.x):][:clip.w]
-		src_row := src.data[i64(clip.y - y + row) * i64(src.stride) + i64(clip.x - x):][:clip.w]
+		src_row := src.data[i64(sy) * i64(src.stride) + i64(sx):][:clip.w]
 		for i in 0 ..< len(dst_row) {
 			s := src_row[i]
 			if s >> 24 == 0 {
