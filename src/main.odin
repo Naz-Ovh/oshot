@@ -11,6 +11,8 @@ Command :: enum u8 {
 	Gnome_Remove,
 	Version,
 	Edit,
+	Settings,
+	Settings_Set,
 }
 
 VERSION :: "0.1.0"
@@ -22,6 +24,8 @@ commands:
   gnome remove   disable and remove the GNOME extension
   version        print the version
   edit           open the editor on a capture from stdin (started by the GNOME extension)
+  settings                    print the settings file path and every value
+  settings set <key> <value>  change one setting
 `
 
 // Parses the complete command line without the program name.
@@ -33,6 +37,8 @@ parse_args :: proc(args: []string) -> Command {
 			return .Version
 		case "edit":
 			return .Edit
+		case "settings":
+			return .Settings
 		}
 	}
 	if len(args) == 2 && args[0] == "gnome" {
@@ -42,6 +48,9 @@ parse_args :: proc(args: []string) -> Command {
 		case "remove":
 			return .Gnome_Remove
 		}
+	}
+	if len(args) == 4 && args[0] == "settings" && args[1] == "set" {
+		return .Settings_Set
 	}
 	return .None
 }
@@ -57,8 +66,8 @@ run :: proc(args: []string) -> int {
 		return 2
 	case .Version:
 		fmt.println("oshot", VERSION)
-	case .Gnome_Setup, .Gnome_Remove, .Edit:
-		return run_platform(command)
+	case .Gnome_Setup, .Gnome_Remove, .Edit, .Settings, .Settings_Set:
+		return run_platform(command, args)
 	}
 	return 0
 }
