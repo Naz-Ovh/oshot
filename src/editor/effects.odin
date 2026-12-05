@@ -47,7 +47,11 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 			shape.kind = blur
 			return
 		}
-		raster.blur_rect(cache, s.image, r, blur_radius(shape.style.width), scratch)
+		if !raster.blur_rect(cache, s.image, r, blur_radius(shape.style.width), scratch) {
+			delete(cache_data, s.bitmap_allocator)
+			shape.kind = blur
+			return
+		}
 		blur.cache = cache
 		blur.cache_valid = true
 		shape.kind = blur

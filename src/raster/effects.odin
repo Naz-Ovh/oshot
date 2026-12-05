@@ -2,21 +2,22 @@ package raster
 
 // blur_rect writes a box-blurred copy of src's rect r into dst (r's size), sampling src
 // outside r up to radius and clamping at src's edges.
-blur_rect :: proc(dst: Pixels, src: Pixels, r: Rect, radius: i32, scratch: []u32) {
+@(require_results)
+blur_rect :: proc(dst: Pixels, src: Pixels, r: Rect, radius: i32, scratch: []u32) -> bool {
 	if rect_empty(r) || radius < 0 {
-		return
+		return false
 	}
 	// Grow the working region by 3*radius on each side, clamped to src.
 	pad := 3 * radius
 	grown := Rect{r.x - pad, r.y - pad, r.w + 2 * pad, r.h + 2 * pad}
 	grown = rect_intersect(grown, pixels_bounds(src))
 	if rect_empty(grown) {
-		return
+		return false
 	}
 	gw, gh := int(grown.w), int(grown.h)
 	need := gw * gh
 	if len(scratch) < need * 2 || gw <= 0 || gh <= 0 {
-		return
+		return false
 	}
 	a := scratch[:need]
 	b := scratch[need:need * 2]
@@ -39,6 +40,7 @@ blur_rect :: proc(dst: Pixels, src: Pixels, r: Rect, radius: i32, scratch: []u32
 		dst_off := int(y - r.y) * int(dst.stride) + int(area.x - r.x)
 		copy(dst.data[dst_off:][:area.w], a[src_off:][:area.w])
 	}
+	return true
 }
 
 // box_blur_h applies a horizontal running-sum box blur of radius.

@@ -43,7 +43,7 @@ test_blur_uniform_stays_uniform :: proc(t: ^testing.T) {
 	}
 	dst := effect_image(16, 16)
 	scratch, _ := make([]u32, 16 * 16 * 2, context.temp_allocator)
-	blur_rect(dst, src, Rect{0, 0, 16, 16}, 3, scratch)
+	testing.expect(t, blur_rect(dst, src, Rect{0, 0, 16, 16}, 3, scratch))
 	for p in dst.data {
 		testing.expect_value(t, p, u32(0xFF808080))
 	}
@@ -58,7 +58,7 @@ test_blur_bright_pixel_spreads :: proc(t: ^testing.T) {
 	src.data[10 * 21 + 10] = 0xFFFF_FFFF
 	dst := effect_image(21, 21)
 	scratch, _ := make([]u32, 21 * 21 * 2, context.temp_allocator)
-	blur_rect(dst, src, Rect{0, 0, 21, 21}, 2, scratch)
+	testing.expect(t, blur_rect(dst, src, Rect{0, 0, 21, 21}, 2, scratch))
 	// The bright pixel spreads: neighbors are brighter than black.
 	testing.expect(t, dst.data[10 * 21 + 11] != 0xFF00_0000)
 	testing.expect(t, dst.data[10 * 21 + 10] != 0xFF00_0000)
@@ -78,7 +78,7 @@ test_blur_corner_clamps :: proc(t: ^testing.T) {
 	}
 	dst := effect_image(4, 4)
 	scratch, _ := make([]u32, 8 * 8 * 2, context.temp_allocator)
-	blur_rect(dst, src, Rect{0, 0, 4, 4}, 2, scratch)
+	testing.expect(t, blur_rect(dst, src, Rect{0, 0, 4, 4}, 2, scratch))
 	for p in dst.data {
 		testing.expect_value(t, p, u32(0xFF404040))
 	}
@@ -95,7 +95,7 @@ test_blur_small_scratch_draws_nothing :: proc(t: ^testing.T) {
 		p = 0xFF12_3456
 	}
 	scratch, _ := make([]u32, 1, context.temp_allocator)
-	blur_rect(dst, src, Rect{0, 0, 8, 8}, 2, scratch)
+	testing.expect(t, !blur_rect(dst, src, Rect{0, 0, 8, 8}, 2, scratch))
 	for p in dst.data {
 		testing.expect_value(t, p, u32(0xFF12_3456))
 	}
@@ -143,7 +143,7 @@ test_effects_clip_outside_source_and_destination :: proc(t: ^testing.T) {
 	for r in rects {
 		dst := effect_image(4, 4)
 		scratch, _ := make([]u32, 32, context.temp_allocator)
-		blur_rect(dst, src, r, 1, scratch)
+		testing.expect(t, blur_rect(dst, src, r, 1, scratch))
 		x := max(0, -r.x)
 		y := max(0, -r.y)
 		testing.expect_value(t, dst.data[y * dst.stride + x], u32(0xFF12_3456))
