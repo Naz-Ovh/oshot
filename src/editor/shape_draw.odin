@@ -32,8 +32,9 @@ draw_shape_value :: proc(
 ) {
 	color := raster.premultiply(shape.style.color)
 	half := shape.style.width / 2
-	ox := shape.offset[0] - f32(origin[0])
-	oy := shape.offset[1] - f32(origin[1])
+	ox := shape.offset[0]
+	oy := shape.offset[1]
+	local_offset := Point{ox - f32(origin[0]), oy - f32(origin[1])}
 	mask := s.mask
 	bounds: raster.Rect
 	switch k in shape.kind {
@@ -66,20 +67,20 @@ draw_shape_value :: proc(
 		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, shape.style.width * 2)
 		color = raster.premultiply((shape.style.color & 0x00FF_FFFF) | 0x6600_0000)
 	case Text_Shape:
-		draw_text_shape(s, k, dst, {ox, oy}, clip)
+		draw_text_shape(s, k, dst, local_offset, clip)
 		return
 	case Badge_Shape:
-		draw_badge_shape(s, shape, k, dst, {ox, oy}, clip)
+		draw_badge_shape(s, shape, k, dst, local_offset, clip)
 		return
 	case Blur_Shape:
 		if !k.cache_valid {
-			draw_effect_outline(s, dst, rect_of(k.a, k.b, {ox, oy}), clip)
+			draw_effect_outline(s, dst, rect_of(k.a, k.b, local_offset), clip)
 			return
 		}
 		draw_effect_cache(
 			dst,
 			k.cache,
-			rect_of(k.a, k.b, {ox, oy}),
+			rect_of(k.a, k.b, local_offset),
 			origin,
 			raster.pixels_bounds(s.image),
 			clip,
@@ -87,20 +88,30 @@ draw_shape_value :: proc(
 		return
 	case Pixelate_Shape:
 		if !k.cache_valid {
-			draw_effect_outline(s, dst, rect_of(k.a, k.b, {ox, oy}), clip)
+			draw_effect_outline(s, dst, rect_of(k.a, k.b, local_offset), clip)
 			return
 		}
 		draw_effect_cache(
 			dst,
 			k.cache,
-			rect_of(k.a, k.b, {ox, oy}),
+			rect_of(k.a, k.b, local_offset),
 			origin,
 			raster.pixels_bounds(s.image),
 			clip,
 		)
 		return
 	}
-	raster.blend_mask(dst, mask, raster.rect_intersect(bounds, clip), color)
+	if origin[0] >= 0 && origin[1] >= 0 && origin[0] < mask.width && origin[1] < mask.height {
+		start := int(origin[1]) * int(mask.stride) + int(origin[0])
+		view := raster.Mask {
+			data   = mask.data[start:],
+			width  = min(dst.width, mask.width - origin[0]),
+			height = min(dst.height, mask.height - origin[1]),
+			stride = mask.stride,
+		}
+		local_bounds := raster.Rect{bounds.x - origin[0], bounds.y - origin[1], bounds.w, bounds.h}
+		raster.blend_mask(dst, view, raster.rect_intersect(local_bounds, clip), color)
+	}
 	raster.mask_clear(mask, bounds)
 }
 

@@ -124,3 +124,45 @@ test_tiled_redraw_matches_full_frame_with_overlays :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+@(test)
+test_tiled_live_shapes_match_full_frame :: proc(t: ^testing.T) {
+	tools := [8]Tool{.Rectangle, .Ellipse, .Line, .Arrow, .Pen, .Marker, .Blur, .Pixelate}
+	for tool in tools {
+		s := test_state(200, 150)
+		for &p in s.image.data {
+			p = 0xFF80_8080
+		}
+		s.selection = raster.Rect{0, 0, 200, 150}
+		s.tool = tool
+		update(
+			&s,
+			[]Event {
+				Pointer_Button{pos = {25, 30}, pressed = true},
+				Pointer_Move{pos = {170, 110}},
+			},
+		)
+		full_data, full := render_target(200, 150)
+		tiled_data, tiled := render_target(200, 150)
+		render(&s, full, {0, 0}, raster.Rect{0, 0, 200, 150})
+		for y := i32(0); y < 150; y += 23 {
+			for x := i32(0); x < 200; x += 29 {
+				render(&s, tiled, {0, 0}, raster.Rect{x, y, min(29, 200 - x), min(23, 150 - y)})
+			}
+		}
+		for i in 0 ..< len(full_data) {
+			if full_data[i] != tiled_data[i] {
+				testing.expectf(
+					t,
+					false,
+					"tool %v pixel %d differs: %08x != %08x",
+					tool,
+					i,
+					tiled_data[i],
+					full_data[i],
+				)
+				return
+			}
+		}
+	}
+}
