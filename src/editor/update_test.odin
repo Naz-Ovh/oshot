@@ -122,3 +122,21 @@ test_shape_drag_released_at_start_restores_offset :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.shapes[0].offset, Point{0, 0})
 	testing.expect_value(t, len(s.undo_stack), 0)
 }
+
+@(test)
+test_typing_shortcuts_commit_session_before_action :: proc(t: ^testing.T) {
+	for key in ([3]rune{'z', 'y', 's'}) {
+		s := test_state(200, 200)
+		new_text_at(&s, {30, 30})
+		update(&s, []Event{Key_Press{key = .Char, char = 'a', text = 'a'}})
+		result := update(&s, []Event{Key_Press{key = .Char, char = key, ctrl = true}})
+		testing.expect(t, !s.typed.active)
+		if key == 'z' {
+			testing.expect(t, !s.shapes[0].alive)
+			testing.expect_value(t, s.selected, NO_SHAPE)
+		} else if key == 's' {
+			testing.expect_value(t, result.finish, Finish.Save)
+			testing.expect(t, len(s.undo_stack) > 0)
+		}
+	}
+}
