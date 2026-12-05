@@ -1,0 +1,55 @@
+# Settings
+
+Oshot reads its settings from one file:
+
+```text
+~/.config/oshot/settings.ini
+```
+
+`XDG_CONFIG_HOME` is honoured. `oshot gnome setup` creates the file with the
+defaults when it is missing and never overwrites it after that.
+
+## Keys
+
+| Key | Default | What it changes |
+| --- | --- | --- |
+| `hotkey` | `<Shift><Super>s` | the global shortcut that starts a screenshot, as a GTK accelerator |
+| `save_dir` | empty | the folder `Ctrl+S` writes to; empty means `~/Pictures/Screenshots` |
+| `color` | `#E53935` | the annotation color the editor starts with |
+| `width` | `4` | the annotation stroke width in logical pixels: 2, 4, 6, 10 or 16 |
+| `tool` | `select` | the tool selected when the editor opens |
+
+The `tool` value is one of `select`, `rectangle`, `ellipse`, `line`, `arrow`,
+`pen`, `marker`, `text`, `badge`, `blur`, `pixelate`.
+
+The `width` setting also chooses the text size: widths 2, 4, 6, 10 and 16 map
+to text sizes 14, 18, 24, 32 and 48 logical pixels.
+
+A `color` that matches one of the toolbar palette colors highlights that button.
+Any other valid color is used as is and no palette button is highlighted.
+
+## Command line
+
+```sh
+oshot settings                    # print the file path and every value
+oshot settings set width 10       # change one setting
+```
+
+`oshot settings` prints `path: <path>` followed by one `key = value` line per
+setting. `oshot settings set` loads the file, validates the value with the same
+rules the editor uses, writes the whole file back, and prints
+`oshot: <key> = <value>`. An unknown key or an invalid value exits with status 2
+and names the rule.
+
+Because `settings set` rewrites the file with `settings.format`, it keeps only
+the five keys above, in the documented order, each with its one-line comment.
+Unknown keys and your own comments are dropped. Edit the file by hand if you
+want to keep them.
+
+## Applying changes
+
+The editor reads the file each time it opens, so `color`, `width`, `tool` and
+`save_dir` take effect on the next screenshot.
+
+The GNOME extension reads `hotkey` from the same file and watches it. Saving a
+new hotkey applies it without logging out.

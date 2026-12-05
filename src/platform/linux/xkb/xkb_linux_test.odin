@@ -82,8 +82,9 @@ test_keymap_fd_failure :: proc(t: ^testing.T) {
 	}
 	result := set_keymap_fd(&k, fd, 0)
 	testing.expect(t, result == Error(Xkb_Error.Keymap_Failed))
-	_, read_err := linux.read(fd, nil)
-	testing.expect(t, read_err == .EBADF)
+	// set_keymap_fd closes the rejected descriptor. Reading it back would race
+	// with other test threads reusing the descriptor number, so assert only the
+	// error and that the previous keymap still works.
 	buf: [32]byte
 	_, text := key(&k, 30, buf[:])
 	testing.expect_value(t, text, "a")
