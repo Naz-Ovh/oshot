@@ -371,12 +371,38 @@ export default class Oshot extends Extension {
     try {
       const texture = (content as unknown as ScreenshotContent).get_texture();
       const png = Gio.MemoryOutputStream.new_resizable();
-      const composite = Shell.Screenshot.composite_to_stream as unknown as (
-        ...args: unknown[]
-      ) => Promise<GdkPixbuf.Pixbuf | null>;
-      pixbuf = await composite(texture, 0, 0, -1, -1, session.scale, null, 0, 0, 1, png);
+      // Call through the class so the promisified wrapper keeps its `this`.
+      const Screenshot = Shell.Screenshot as unknown as {
+        composite_to_stream(
+          texture: Cogl.Texture,
+          x: number,
+          y: number,
+          width: number,
+          height: number,
+          scale: number,
+          cursor: Cogl.Texture | null,
+          cursorX: number,
+          cursorY: number,
+          cursorScale: number,
+          stream: Gio.OutputStream,
+        ): Promise<GdkPixbuf.Pixbuf | null>;
+      };
+      pixbuf = await Screenshot.composite_to_stream(
+        texture,
+        0,
+        0,
+        -1,
+        -1,
+        session.scale,
+        null,
+        0,
+        0,
+        1,
+        png,
+      );
       png.close(null);
     } catch (e) {
+      console.warn(`oshot: capture stream failed: ${e}`);
       this._endSession("capture-stream-failed");
       return;
     }
