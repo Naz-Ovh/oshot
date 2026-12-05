@@ -240,19 +240,15 @@ finish_shape_move :: proc(s: ^State) -> raster.Rect {
 	}
 	dx := s.pointer[0] - s.shape_drag_start[0]
 	dy := s.pointer[1] - s.shape_drag_start[1]
-	if dx == 0 && dy == 0 {
-		// The cache may have been invalidated by a zero-delta move; restore it.
-		effect_recompute(s, s.selected)
-		rebuild_layer(s, shape_bounds(s, s.selected))
-		return {}
-	}
 	shape := shape_mut(s, s.selected)
 	if shape == nil {
 		return {}
 	}
 	before := shape_bounds(s, s.selected)
 	shape.offset = s.shape_drag_start_offset + Point{dx, dy}
-	push_edit(s, Edit_Move{id = s.selected, delta = {dx, dy}})
+	if dx != 0 || dy != 0 {
+		push_edit(s, Edit_Move{id = s.selected, delta = {dx, dy}})
+	}
 	// Effects recompute their cache at the new position.
 	effect_recompute(s, s.selected)
 	dirty := grow_ui(s, raster.rect_union(before, shape_bounds(s, s.selected)))

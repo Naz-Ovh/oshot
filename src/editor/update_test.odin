@@ -107,3 +107,18 @@ test_pointer_motion_without_changes_is_clean :: proc(t: ^testing.T) {
 	result := update(&s, []Event{Pointer_Move{pos = {250, 250}}})
 	testing.expect(t, raster.rect_empty(result.dirty))
 }
+
+@(test)
+test_shape_drag_released_at_start_restores_offset :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	id := test_rect(&s, {20, 20}, {80, 80})
+	s.selected = id
+	s.shape_dragging = true
+	s.shape_drag_start = {20, 20}
+	update(
+		&s,
+		[]Event{Pointer_Move{pos = {30, 30}}, Pointer_Button{pos = {20, 20}, pressed = false}},
+	)
+	testing.expect_value(t, s.shapes[0].offset, Point{0, 0})
+	testing.expect_value(t, len(s.undo_stack), 0)
+}
