@@ -26,17 +26,17 @@ check: gnome-extension
 	#!/usr/bin/env bash
 	set -euo pipefail
 	odin check {{src}} {{vet_flags}}
-	for pkg in $(find {{src}} -mindepth 2 -name '*.odin' -printf '%h\n' | sort -u); do
+	while IFS= read -r -d '' pkg; do
 		odin check "$pkg" -no-entry-point {{vet_flags}}
-	done
+	done < <(find {{src}} -mindepth 2 -name '*.odin' -printf '%h\0' | sort -zu)
 
 # Run every package's @(test) procedures; a leak or bad free fails the test.
 test: gnome-extension
 	#!/usr/bin/env bash
 	set -euo pipefail
-	for pkg in $(find {{src}} -name '*_test.odin' -printf '%h\n' | sort -u); do
+	while IFS= read -r -d '' pkg; do
 		odin test "$pkg" -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true {{vet_flags}}
-	done
+	done < <(find {{src}} -name '*_test.odin' -printf '%h\0' | sort -zu)
 
 # Format all Odin sources in place using odinfmt.json.
 fmt:

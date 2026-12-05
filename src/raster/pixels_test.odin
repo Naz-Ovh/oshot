@@ -96,3 +96,11 @@ test_copy_rect_source_clip :: proc(t: ^testing.T) {
 	testing.expect_value(t, dst_data[0], u32(0))
 	testing.expect_value(t, dst_data[8], u32(1))
 }
+
+@(test)
+test_rect_intersection_near_integer_limit :: proc(t: ^testing.T) {
+	m := max(i32)
+	a := Rect{m - 5, 0, 10, 5}
+	b := Rect{m - 2, 0, 4, 5}
+	testing.expect_value(t, rect_intersect(a, b), b)
+}

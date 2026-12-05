@@ -27,12 +27,17 @@ rect_intersect :: proc "contextless" (a, b: Rect) -> Rect {
 	}
 	x0 := max(a.x, b.x)
 	y0 := max(a.y, b.y)
-	x1 := min(a.x + a.w, b.x + b.w)
-	y1 := min(a.y + a.h, b.y + b.h)
-	if x1 <= x0 || y1 <= y0 {
+	x1 := min(i64(a.x) + i64(a.w), i64(b.x) + i64(b.w))
+	y1 := min(i64(a.y) + i64(a.h), i64(b.y) + i64(b.h))
+	if x1 <= i64(x0) || y1 <= i64(y0) {
 		return {}
 	}
-	return Rect{x0, y0, x1 - x0, y1 - y0}
+	return Rect {
+		x0,
+		y0,
+		i32(min(i64(max(i32)), x1 - i64(x0))),
+		i32(min(i64(max(i32)), y1 - i64(y0))),
+	}
 }
 
 // Returns the smallest rect covering a and b; an empty side does not affect it.
@@ -45,9 +50,14 @@ rect_union :: proc "contextless" (a, b: Rect) -> Rect {
 	}
 	x0 := min(a.x, b.x)
 	y0 := min(a.y, b.y)
-	x1 := max(a.x + a.w, b.x + b.w)
-	y1 := max(a.y + a.h, b.y + b.h)
-	return Rect{x0, y0, x1 - x0, y1 - y0}
+	x1 := max(i64(a.x) + i64(a.w), i64(b.x) + i64(b.w))
+	y1 := max(i64(a.y) + i64(a.h), i64(b.y) + i64(b.h))
+	return Rect {
+		x0,
+		y0,
+		i32(min(i64(max(i32)), x1 - i64(x0))),
+		i32(min(i64(max(i32)), y1 - i64(y0))),
+	}
 }
 
 // Returns the full area of p as a rect.
@@ -83,10 +93,6 @@ copy_rect :: proc(dst: Pixels, dst_x, dst_y: i32, src: Pixels, src_rect: Rect) {
 	for row in 0 ..< int(dest.h) {
 		src_index := i64(source.y + skip_y + i32(row)) * i64(src.stride) + i64(source.x + skip_x)
 		dst_index := i64(dest.y + i32(row)) * i64(dst.stride) + i64(dest.x)
-		mem.copy_non_overlapping(
-			rawptr(&dst.data[int(dst_index)]),
-			rawptr(&src.data[int(src_index)]),
-			width_bytes,
-		)
+		mem.copy(rawptr(&dst.data[int(dst_index)]), rawptr(&src.data[int(src_index)]), width_bytes)
 	}
 }

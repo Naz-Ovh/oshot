@@ -41,10 +41,10 @@ blend_coverage :: proc "contextless" (dst: u32, color: u32, coverage: u8) -> u32
 	}
 	c := u32(coverage)
 	scaled :=
-		((color >> 24) * c / 255) << 24 |
-		(((color >> 16) & 0xFF) * c / 255) << 16 |
-		(((color >> 8) & 0xFF) * c / 255) << 8 |
-		(color & 0xFF) * c / 255
+		(((color >> 24) * c + 127) / 255) << 24 |
+		((((color >> 16) & 0xFF) * c + 127) / 255) << 16 |
+		((((color >> 8) & 0xFF) * c + 127) / 255) << 8 |
+		((color & 0xFF) * c + 127) / 255
 	return over(dst, scaled)
 }
 
@@ -62,7 +62,7 @@ composite_rect :: proc(dst: Pixels, layer: Pixels, r: Rect) {
 			if src >> 24 == 0 {
 				continue
 			}
-			dst_row[i] = over(dst_row[i], src)
+			dst_row[i] = src if src >> 24 == 255 else over(dst_row[i], src)
 		}
 	}
 }
@@ -94,7 +94,7 @@ blit_rect_over :: proc(dst: Pixels, dst_x, dst_y: i32, src: Pixels, src_rect: Re
 			if s >> 24 == 0 {
 				continue
 			}
-			dst_row[i] = over(dst_row[i], s)
+			dst_row[i] = s if s >> 24 == 255 else over(dst_row[i], s)
 		}
 	}
 }
