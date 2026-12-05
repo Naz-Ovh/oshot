@@ -7,8 +7,8 @@ and presents the pixels `editor.render` draws. The core never calls the backend.
 ## Contract
 
 ```odin
-init(&state, image, screens, ui_scale)
-update(&state, events) -> Update_Result{dirty, finish, cursor}
+init(&state, image, screens, ui_scale, allocator, bitmap_allocator)
+update(&state, events) -> Update_Result{dirty, finish, cursor, text_requests}
 render(&state, target, origin, area)
 ```
 
@@ -84,6 +84,40 @@ drawing allocates nothing.
 ## History
 
 `State.undo_stack` and `State.redo_stack` hold compact `Edit` records: add,
-delete, move and restyle. A new edit clears the redo stack. A move is recorded
-once when the drag is released, not on each motion event. Undo and redo apply the
-record and rebuild the layer over the affected bounds, returning them as damage.
+delete, move, restyle and text. A new edit clears the redo stack. A move is
+recorded once when the drag is released, not on each motion event. Undo and redo
+apply the record and rebuild the layer over the affected bounds, returning them
+as damage.
+
+## Text runs
+
+The core never opens a font library. A text shape, badge, symbol, the typing
+caret's prefix and the size label each refer to a `Text_Run` by `Text_Run_Id`
+(index into `State.runs`). A run stores its text as a range in the append-only
+`State.text_bytes`, plus its size, color and a `version`. Editing a run appends
+the new bytes and bumps the version; bytes are never deleted, so every undo
+state has valid text until the session ends.
+
+`update` leaves at most 32 needs-rasterizing runs in `state.request_scratch` and
+returns them as `Update_Result.text_requests`. Each request carries the run, its
+version, the text (valid until the next `update` call), the size in capture
+pixels and the straight color. The backend answers with a `Text_Ready` event
+holding a premultiplied bitmap and the first line's baseline. `apply_text_ready`
+frees the run's previous bitmap with `bitmap_allocator`, ignores a stale
+version, stores the new bitmap and rebuilds the layer over the run's shapes.
+Bitmaps and effect caches come from `bitmap_allocator` (the process heap); the
+run and text-byte lists come from the session allocator.
+
+A run is not re-requested until its text, size or color changes. `destroy` frees
+every run bitmap.
+
+## Effect caches
+
+Blur and pixelate shapes hold a `cache` bitmap and a `cache_valid` flag. The
+cache is computed once from the capture (`State.image`), not from the layer, when
+the region is finished or moved and when its strength (width) changes, so shapes
+under the effect never bleed into it. `draw_shape` copies the cache into the
+layer as opaque pixels in shape order. A move, delete, undo, redo or restyle
+recomputes the cache with `effect_recompute` before rebuilding the layer. The
+caches use `bitmap_allocator`; the shared blur scratch buffer grows only when a
+larger region is seen and is freed in `destroy`.
