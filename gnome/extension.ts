@@ -111,6 +111,8 @@ function validHotkey(value: string): boolean {
 export default class Oshot extends Extension {
   declare private _cancel: Gio.Cancellable | null;
   declare private _monitor: Gio.FileMonitor | null;
+  declare private _monitorSignal: number | null;
+  declare private _settingsSequence: number;
   declare private _actionSignal: number | null;
   declare private _action: number;
   declare private _hotkey: string | null;
@@ -126,6 +128,8 @@ export default class Oshot extends Extension {
   enable() {
     // This cancellable doubles as the identity of the current enabled session.
     this._cancel = new Gio.Cancellable();
+    this._settingsSequence = 0;
+    this._monitorSignal = null;
     this._action = Meta.KeyBindingAction.NONE;
     this._hotkey = null;
     this._editorPath = null;
@@ -137,7 +141,7 @@ export default class Oshot extends Extension {
     this._actionSignal = global.display.connect(
       "accelerator-activated",
       this._guard((_display: Meta.Display, action: number) => {
-        if (action === this._action) this._freeze().catch(() => this._error());
+        if (this._action !== Meta.KeyBindingAction.NONE && action === this._action) this._freeze().catch(() => this._error());
       }),
     );
     // The CLI writes this file; watching it lets a new hotkey work without logging out.
@@ -145,16 +149,9 @@ export default class Oshot extends Extension {
       Gio.FileMonitorFlags.NONE,
       this._cancel,
     );
-    this._monitor.connect(
+    this._monitorSignal = this._monitor.connect(
       "changed",
-      this._guard((_monitor, _file, _other, event: Gio.FileMonitorEvent) => {
-        if (
-          event === Gio.FileMonitorEvent.CHANGES_DONE_HINT ||
-          event === Gio.FileMonitorEvent.CREATED ||
-          event === Gio.FileMonitorEvent.DELETED
-        )
-          this._loadSettings();
-      }),
+      this._guard(() => this._loadSettings()),
     );
     this._loadSettings();
     this._loadEditorPath();
@@ -203,9 +200,11 @@ export default class Oshot extends Extension {
   // Reads the settings file and applies its hotkey.
   private _loadSettings() {
     const cancel = this._cancel;
+    if (!cancel) return;
+    const sequence = ++this._settingsSequence;
     const file = Gio.File.new_for_path(SETTINGS_FILE);
     file.load_contents_async(cancel, (source, result) => {
-      if (this._cancel !== cancel) return;
+      if (this._cancel !== cancel || this._settingsSequence !== sequence) return;
       let text = "";
       try {
         const [, bytes] = (source ?? file).load_contents_finish(result);
@@ -274,8 +273,15 @@ export default class Oshot extends Extension {
         coordinate: Clutter.BindCoordinate.ALL,
       }),
     );
-    global.stage.add_child(actor);
-    const grab = Main.pushModal(actor);
+    let grab: Clutter.Grab;
+    try {
+      global.stage.add_child(actor);
+      grab = Main.pushModal(actor);
+      if (!grab) throw new Error("modal grab failed");
+    } catch (e) {
+      actor.destroy();
+      throw e;
+    }
 
     actor.connect(
       "key-press-event",
@@ -321,7 +327,7 @@ export default class Oshot extends Extension {
     try {
       await this._startHandoff(session, content, path);
     } catch (e) {
-      this._endSession("freeze-failed");
+      if (this._session === session) this._endSession("freeze-failed");
     }
   }
 
@@ -402,6 +408,7 @@ export default class Oshot extends Extension {
       );
       png.close(null);
     } catch (e) {
+      if (this._session !== session) return;
       console.warn(`oshot: capture stream failed: ${e}`);
       this._endSession("capture-stream-failed");
       return;
@@ -460,7 +467,7 @@ export default class Oshot extends Extension {
         try {
           pipe.splice_finish(result);
         } catch (e) {
-          this._endSession("write-failed");
+          if (this._session === session) this._endSession("write-failed");
         }
       }),
     );
@@ -483,6 +490,7 @@ export default class Oshot extends Extension {
     if (!session) return;
     this._session = null;
     this._teardown(session);
+    session.cancel.cancel();
     session.handedOff = true;
 
     const monitor = global.display.get_current_monitor();
@@ -579,11 +587,13 @@ export default class Oshot extends Extension {
     this._endSession("disabled");
     this._motion?.clear();
     this._cancel?.cancel();
+    if (this._monitor && this._monitorSignal !== null) this._monitor.disconnect(this._monitorSignal);
     this._monitor?.cancel();
     if (this._actionSignal !== null) global.display.disconnect(this._actionSignal);
     if (this._action !== Meta.KeyBindingAction.NONE) global.display.ungrab_accelerator(this._action);
     this._cancel = null;
     this._monitor = null;
+    this._monitorSignal = null;
     this._actionSignal = null;
     this._action = Meta.KeyBindingAction.NONE;
     this._hotkey = null;
