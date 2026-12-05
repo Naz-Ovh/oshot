@@ -190,18 +190,18 @@ update_caret_run :: proc(s: ^State) {
 	set_run_style(s, s.typed.caret_run, run.size_px, run.color)
 }
 
-// Draws the typing caret for the active text shape.
-draw_caret :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
+// Returns the typing caret bounds in capture coordinates.
+caret_rect :: proc(s: ^State) -> raster.Rect {
 	if !s.typed.active || s.typed.caret_run == NO_RUN {
-		return
+		return {}
 	}
 	index := int(u32(s.typed.shape))
 	if index >= len(s.shapes) {
-		return
+		return {}
 	}
 	ts, is_text := s.shapes[index].kind.(Text_Shape)
 	if !is_text {
-		return
+		return {}
 	}
 	run := &s.runs[int(u32(ts.run))]
 	caret_run := &s.runs[int(u32(s.typed.caret_run))]
@@ -226,10 +226,20 @@ draw_caret :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	cx := i32(ts.pos[0] + s.shapes[index].offset[0]) + caret_run_width(caret_run)
 	cy := i32(ts.pos[1] + s.shapes[index].offset[1]) + i32(line) * line_height
 	bar_w := max(1, i32(2 * s.ui_scale))
+	return raster.Rect{cx, cy, bar_w, line_height}
+}
+
+// Draws the typing caret for the active text shape.
+draw_caret :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
+	r := caret_rect(s)
+	if raster.rect_empty(r) {
+		return
+	}
+	shape := &s.shapes[int(u32(s.typed.shape))]
 	raster.fill_rect(
 		target,
-		raster.Rect{cx - origin[0], cy - origin[1], bar_w, line_height},
-		s.shapes[index].style.color,
+		raster.Rect{r.x - origin[0], r.y - origin[1], r.w, r.h},
+		shape.style.color,
 	)
 }
 

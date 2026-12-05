@@ -409,8 +409,8 @@ stroke_line :: proc(target: raster.Pixels, a, b: [2]f32, thickness: i32, color: 
 	length := int(max(abs(dx), abs(dy))) + 1
 	for i in 0 ..= length {
 		t := f32(i) / f32(max(length, 1))
-		x := i32(a[0] + dx * t) - thickness / 2
-		y := i32(a[1] + dy * t) - thickness / 2
+		x := i32(math.floor(a[0] + dx * t)) - thickness / 2
+		y := i32(math.floor(a[1] + dy * t)) - thickness / 2
 		raster.fill_rect(target, raster.Rect{x, y, thickness, thickness}, color)
 	}
 }

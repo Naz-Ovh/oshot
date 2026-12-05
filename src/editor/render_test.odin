@@ -92,3 +92,35 @@ test_render_damage_does_not_touch_other_pixels :: proc(t: ^testing.T) {
 	testing.expect_value(t, data[20 * 200 + 20], u32(0xFFFF_FFFF))
 	testing.expect_value(t, data[20 * 200 + 30], u32(0xFF12_3456))
 }
+
+@(test)
+test_tiled_redraw_matches_full_frame_with_overlays :: proc(t: ^testing.T) {
+	s := test_state(1200, 300)
+	for &p in s.image.data {
+		p = 0xFF80_8080
+	}
+	s.selection = raster.Rect{100, 100, 800, 120}
+	new_text_at(&s, {300, 140})
+	toggle_symbols(&s)
+	full_data, full := render_target(1200, 300)
+	tiled_data, tiled := render_target(1200, 300)
+	render(&s, full, {0, 0}, raster.Rect{0, 0, 1200, 300})
+	for y := i32(0); y < 300; y += 37 {
+		for x := i32(0); x < 1200; x += 43 {
+			render(&s, tiled, {0, 0}, raster.Rect{x, y, min(43, 1200 - x), min(37, 300 - y)})
+		}
+	}
+	for i in 0 ..< len(full_data) {
+		if full_data[i] != tiled_data[i] {
+			testing.expectf(
+				t,
+				false,
+				"pixel %d differs: %08x != %08x",
+				i,
+				tiled_data[i],
+				full_data[i],
+			)
+			return
+		}
+	}
+}

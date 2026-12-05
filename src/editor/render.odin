@@ -26,7 +26,8 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 
 	// Composite committed annotations, then draw the live shape into the target.
 	raster.blit_rect_over(target, 0, 0, s.layer, source)
-	if s.drawing.kind != .Select {
+	if s.drawing.kind != .Select &&
+	   !raster.rect_empty(raster.rect_intersect(live_shape_bounds(s), source)) {
 		live: Shape = live_shape(s)
 		draw_shape_value(s, &live, target, origin, local)
 	}
@@ -44,12 +45,24 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 		dim_outside(target, local, sel)
 	}
 
-	draw_selection(s, target, origin)
-	draw_selected_box(s, target, origin)
-	draw_size_label(s, target, origin)
-	draw_caret(s, target, origin)
-	draw_toolbar(s, target, origin)
-	draw_symbols(s, target, origin)
+	if !raster.rect_empty(raster.rect_intersect(grown(s, s.selection), source)) {
+		draw_selection(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(grow_ui(s, shape_bounds(s, s.selected)), source)) {
+		draw_selected_box(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(size_label_rect(s), source)) {
+		draw_size_label(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(caret_rect(s), source)) {
+		draw_caret(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(toolbar_rect(s), source)) {
+		draw_toolbar(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(symbol_panel_rect(s), source)) {
+		draw_symbols(s, target, origin)
+	}
 }
 
 // Returns a Shape value for the live drawing.
