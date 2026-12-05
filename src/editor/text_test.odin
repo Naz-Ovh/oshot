@@ -234,3 +234,14 @@ test_caret_clamps_out_of_range :: proc(t: ^testing.T) {
 	testing.expect_value(t, caret_left("abc", 99), 2)
 	testing.expect_value(t, caret_right("abc", -1), 1)
 }
+
+@(test)
+test_typing_reuses_caret_run :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	new_text_at(&s, {20, 20})
+	first := s.caret_run
+	end_typing(&s)
+	new_text_at(&s, {40, 40})
+	testing.expect_value(t, s.caret_run, first)
+	testing.expect_value(t, s.typed.caret_run, first)
+}

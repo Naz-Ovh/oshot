@@ -139,6 +139,7 @@ State :: struct {
 	text_bytes:              [dynamic]u8, // append-only; runs refer to ranges
 	bitmap_allocator:        runtime.Allocator, // process heap for bitmaps and effect caches
 	request_scratch:         [MAX_TEXT_REQUESTS]Text_Request,
+	caret_run:               Text_Run_Id,
 	typed:                   Text_Typing, // active text-editing session, if any
 	blur_scratch:            []u32, // shared blur working buffer; grown on demand
 	symbol_picker:           Symbol_Picker, // open symbols panel state
@@ -188,6 +189,7 @@ init :: proc(
 	s.selected = NO_SHAPE
 	s.symbol_index = -1
 	s.size_label = NO_RUN
+	s.caret_run = NO_RUN
 	shapes_init(s, allocator) or_return
 	runs_init(s, allocator) or_return
 	return nil

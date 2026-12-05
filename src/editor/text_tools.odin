@@ -65,7 +65,7 @@ begin_typing :: proc(s: ^State, id: Shape_Id) {
 		caret        = int(run.text_len),
 		before_first = run.text_first,
 		before_len   = run.text_len,
-		caret_run    = NO_RUN,
+		caret_run    = s.caret_run,
 	}
 	update_caret_run(s)
 }

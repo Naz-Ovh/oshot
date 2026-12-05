@@ -183,6 +183,7 @@ update_caret_run :: proc(s: ^State) {
 	prefix := text[line_start:caret]
 	if s.typed.caret_run == NO_RUN {
 		s.typed.caret_run = new_run(s, prefix, run.size_px, run.color)
+		s.caret_run = s.typed.caret_run
 		return
 	}
 	set_run_text(s, s.typed.caret_run, prefix)
