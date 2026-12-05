@@ -2,17 +2,6 @@ package editor
 
 import "../raster"
 
-// Reports whether a tool draws a shape by dragging.
-is_drawing_tool :: proc "contextless" (tool: Tool) -> bool {
-	switch tool {
-	case .Rectangle, .Ellipse, .Line, .Arrow, .Pen, .Marker, .Blur, .Pixelate:
-		return true
-	case .Select, .Text, .Badge:
-		return false
-	}
-	return false
-}
-
 // Handles a press with the text tool: edit an existing text shape, or start a new one.
 press_text :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	hit := topmost_hit(s, p)

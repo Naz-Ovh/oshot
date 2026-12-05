@@ -91,18 +91,6 @@ test_ctrl_z_undo_through_update :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_shift_constrains_rect_to_square :: proc(t: ^testing.T) {
-	s := test_state(200, 200)
-	s.tool = .Rectangle
-	update(&s, []Event{Pointer_Button{pos = {10, 10}, pressed = true}})
-	// A shift-drag sets a square via constrain.
-	s.drawing.kind = .Rectangle
-	s.drawing.a = {10, 10}
-	b := constrain(&s, {10, 10}, {60, 30}, true)
-	testing.expect_value(t, b, Point{60, 60})
-}
-
-@(test)
 test_single_point_stroke_is_discarded :: proc(t: ^testing.T) {
 	tools := [2]Tool{.Pen, .Marker}
 	for tool in tools {

@@ -166,14 +166,6 @@ points_bounds_of :: proc(s: ^State, first, count: u32) -> raster.Rect {
 	}
 }
 
-// Moves the live shape's end point, snapping when shift is held.
-update_shape :: proc(s: ^State, p: Point, shift: bool) {
-	previous := live_bounds(s)
-	a := s.drawing.a
-	s.drawing.b = constrain(s, a, p, shift)
-	s.handoff_previous = previous
-}
-
 // Adds a point to a pen/marker drag when it moved at least one pixel.
 append_point :: proc(s: ^State, p: Point) -> raster.Rect {
 	if !s.point_has_last {
@@ -190,32 +182,6 @@ append_point :: proc(s: ^State, p: Point) -> raster.Rect {
 	s.point_last = p
 	s.handoff_previous = previous
 	return raster.rect_union(previous, live_bounds(s))
-}
-
-// Applies shift constraints to a two-corner shape.
-@(private)
-constrain :: proc(s: ^State, a, b: Point, shift: bool) -> Point {
-	if !shift {
-		return b
-	}
-	switch s.drawing.kind {
-	case .Line, .Arrow:
-		dx := b[0] - a[0]
-		dy := b[1] - a[1]
-		angle := math.atan2(dy, dx)
-		step := f32(math.PI / 4)
-		snapped := f32(math.round(f64(angle / step))) * step
-		length := math.sqrt(dx * dx + dy * dy)
-		return {a[0] + math.cos(snapped) * length, a[1] + math.sin(snapped) * length}
-	case .Rectangle, .Ellipse:
-		dx := b[0] - a[0]
-		dy := b[1] - a[1]
-		size := max(abs(dx), abs(dy))
-		return {a[0] + math.copy_sign(size, dx), a[1] + math.copy_sign(size, dy)}
-	case .Select, .Pen, .Marker, .Text, .Badge, .Blur, .Pixelate:
-		return b
-	}
-	return b
 }
 
 // Finishes the live shape: commits it if big enough, else drops it. Returns the dirty rect.

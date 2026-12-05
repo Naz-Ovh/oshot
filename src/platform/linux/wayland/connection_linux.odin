@@ -18,6 +18,12 @@ Error :: union #shared_nil {
 	linux.Errno,
 	runtime.Allocator_Error,
 }
+// Ancillary descriptor message constants.
+CMSG_ALIGNMENT :: size_of(uint)
+CMSG_HEADER_SIZE :: size_of(Cmsg_Header)
+SOL_SOCKET :: 1
+SCM_RIGHTS :: 1
+
 // Linux ancillary message header.
 Cmsg_Header :: struct {
 	len:   uint,
@@ -164,7 +170,8 @@ send :: proc(c: ^Connection, m: ^Message) -> Error {
 flush :: proc(c: ^Connection) -> Error {
 	for c.out_len > 0 {
 		vec := [1]linux.IO_Vec{{base = raw_data(c.out[:]), len = uint(c.out_len)}}
-		control: [(16 + 4 * FDS_MAX + 7) / 8]u64
+		control: [(CMSG_HEADER_SIZE + size_of(linux.Fd) * FDS_MAX + CMSG_ALIGNMENT - 1) /
+		CMSG_ALIGNMENT]u64
 		msg := linux.Msg_Hdr {
 			iov = vec[:],
 		}
@@ -172,14 +179,15 @@ flush :: proc(c: ^Connection) -> Error {
 			bytes := ([^]byte)(raw_data(control[:]))[:len(control) * 8]
 			header := cast(^Cmsg_Header)raw_data(bytes)
 			header^ = {
-				len   = uint(16 + 4 * c.out_fd_count),
-				level = 1,
-				kind  = 1,
+				len   = uint(CMSG_HEADER_SIZE + size_of(linux.Fd) * c.out_fd_count),
+				level = SOL_SOCKET,
+				kind  = SCM_RIGHTS,
 			}
 			for i in 0 ..< c.out_fd_count {
-				(cast(^linux.Fd)raw_data(bytes[16 + i * 4:]))^ = c.out_fds[i]
+				(cast(^linux.Fd)raw_data(bytes[CMSG_HEADER_SIZE + i * size_of(linux.Fd):]))^ =
+					c.out_fds[i]
 			}
-			msg.control = bytes[:(int(header.len) + 7) &~ 7]
+			msg.control = bytes[:(int(header.len) + CMSG_ALIGNMENT - 1) &~ (CMSG_ALIGNMENT - 1)]
 		}
 		n, err := linux.sendmsg(c.fd, &msg, {.NOSIGNAL, .DONTWAIT})
 		if err == .EINTR {
@@ -228,7 +236,8 @@ read_events :: proc(c: ^Connection) -> (received: int, err: Error) {
 	if c.in_end == IN_CAP {
 		return 0, Wayland_Error.Message_Too_Large
 	}
-	control: [(16 + 4 * FDS_MAX + 7) / 8]u64
+	control: [(CMSG_HEADER_SIZE + size_of(linux.Fd) * FDS_MAX + CMSG_ALIGNMENT - 1) /
+	CMSG_ALIGNMENT]u64
 	bytes := ([^]byte)(raw_data(control[:]))[:len(control) * 8]
 	vec := [1]linux.IO_Vec{{base = raw_data(c.input[c.in_end:]), len = uint(IN_CAP - c.in_end)}}
 	msg := linux.Msg_Hdr {
@@ -255,14 +264,16 @@ read_events :: proc(c: ^Connection) -> (received: int, err: Error) {
 	}
 	overflow := .CTRUNC in msg.flags
 	pos := 0
-	for pos + 16 <= len(msg.control) {
+	for pos + CMSG_HEADER_SIZE <= len(msg.control) {
 		header := cast(^Cmsg_Header)raw_data(bytes[pos:])
-		if header.len < 16 || header.len > uint(int(len(msg.control)) - pos) {
+		if header.len < CMSG_HEADER_SIZE || header.len > uint(int(len(msg.control)) - pos) {
 			return received, Wayland_Error.Malformed
 		}
-		if header.level == 1 && header.kind == 1 {
-			for i in 0 ..< (int(header.len) - 16) / 4 {
-				fd := (cast(^linux.Fd)raw_data(bytes[pos + 16 + i * 4:]))^
+		if header.level == SOL_SOCKET && header.kind == SCM_RIGHTS {
+			for i in 0 ..< (int(header.len) - CMSG_HEADER_SIZE) / size_of(linux.Fd) {
+				fd := (cast(^linux.Fd)raw_data(
+						bytes[pos + CMSG_HEADER_SIZE + i * size_of(linux.Fd):],
+					))^
 				if c.in_fd_count == FDS_MAX {
 					_ = linux.close(fd)
 					overflow = true
@@ -272,7 +283,7 @@ read_events :: proc(c: ^Connection) -> (received: int, err: Error) {
 				}
 			}
 		}
-		pos += (int(header.len) + 7) &~ 7
+		pos += (int(header.len) + CMSG_ALIGNMENT - 1) &~ (CMSG_ALIGNMENT - 1)
 	}
 	if overflow {
 		return received, Wayland_Error.Too_Many_Fds

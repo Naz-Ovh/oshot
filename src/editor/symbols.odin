@@ -39,11 +39,6 @@ toggle_symbols :: proc(s: ^State) -> raster.Rect {
 	return grow_ui(s, raster.rect_union(previous, symbol_panel_rect(s)))
 }
 
-// Closes the panel without cancelling the editor.
-close_symbols :: proc(s: ^State) {
-	s.symbol_picker.open = false
-}
-
 // Returns the panel rect in capture pixels, or empty when closed.
 symbol_panel_rect :: proc(s: ^State) -> raster.Rect {
 	if !s.symbol_picker.open {

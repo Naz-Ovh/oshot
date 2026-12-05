@@ -20,10 +20,10 @@ VERSION :: "0.1.0"
 USAGE :: `usage: oshot <command>
 
 commands:
-  gnome setup    install and enable the GNOME extension (log out and in after)
-  gnome remove   disable and remove the GNOME extension
-  version        print the version
-  edit           open the editor on a capture from stdin (started by the GNOME extension)
+  gnome setup                 install and enable the GNOME extension (log out and in after)
+  gnome remove                disable and remove the GNOME extension
+  version                     print the version
+  edit                        open the editor on a capture from stdin (started by the GNOME extension)
   settings                    print the settings file path and every value
   settings set <key> <value>  change one setting
 `
