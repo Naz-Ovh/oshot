@@ -45,6 +45,9 @@ edit :: proc() -> int {
 		return 4
 	}
 	defer _ = linux.close(signal_fd)
+	pipe_mask: linux.Sig_Set
+	sig_add(&pipe_mask, int(linux.Signal.SIGPIPE))
+	_ = linux.rt_sigprocmask(.SIG_BLOCK, &pipe_mask, nil)
 
 	display: Display
 	if display_err := display_open(&display, allocator); display_err != nil {
@@ -233,7 +236,9 @@ edit :: proc() -> int {
 			exit_code = finish_copy(&display, &state, &inp, &clipboard, screens, epfd)
 			break loop
 		case .Save:
-			finish_save(&state)
+			if finish_save(&state, cfg) {
+				break loop
+			}
 		}
 	}
 	return exit_code

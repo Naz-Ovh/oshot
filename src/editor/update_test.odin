@@ -78,3 +78,23 @@ test_action_rect_uses_screen_when_empty :: proc(t: ^testing.T) {
 	s.selection = raster.Rect{10, 10, 5, 5}
 	testing.expect_value(t, action_rect(&s), raster.Rect{10, 10, 5, 5})
 }
+
+@(test)
+test_shape_drag_release_undo_redo :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	id := test_rect(&s, {20, 20}, {80, 80})
+	s.selected = id
+	s.shape_dragging = true
+	s.shape_drag_start = {20, 20}
+	s.shape_drag_start_offset = {3, 4}
+	s.shapes[0].offset = {3, 4}
+	update(
+		&s,
+		[]Event{Pointer_Move{pos = {30, 25}}, Pointer_Button{pos = {35, 28}, pressed = false}},
+	)
+	testing.expect_value(t, s.shapes[0].offset, Point{18, 12})
+	undo(&s)
+	testing.expect_value(t, s.shapes[0].offset, Point{3, 4})
+	redo(&s)
+	testing.expect_value(t, s.shapes[0].offset, Point{18, 12})
+}

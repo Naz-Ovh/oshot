@@ -32,7 +32,8 @@ Clipboard :: struct {
 clipboard_offer :: proc(c: ^Clipboard, d: ^Display, bytes: []byte, serial: u32) -> Error {
 	c.bytes = bytes
 	if d.data_device_mgr == 0 || d.seat == 0 || serial == 0 {
-		return nil // nothing to serve; copy still succeeds silently
+		c.cancelled = true
+		return nil
 	}
 	c.data_device = create_child(
 		d,

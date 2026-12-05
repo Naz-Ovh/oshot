@@ -91,10 +91,9 @@ compute_cursor :: proc(s: ^State) -> Cursor {
 
 // Handles a pointer move; returns the dirty rect.
 pointer_move :: proc(s: ^State, e: Pointer_Move) -> raster.Rect {
-	previous_pointer := s.pointer
 	s.pointer = e.pos
 	if s.shape_dragging {
-		return move_selected_shape(s, previous_pointer, e.pos)
+		return move_selected_shape(s, e.pos)
 	}
 	if s.drawing.kind != .Select {
 		if s.drawing.kind == .Pen || s.drawing.kind == .Marker {
@@ -179,6 +178,7 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 			}
 			s.shape_dragging = true
 			s.shape_drag_start = p
+			s.shape_drag_start_offset = s.shapes[int(u32(hit))].offset
 			return raster.rect_union(dirty, grow_ui(s, toolbar_rect(s))), .None
 		}
 	}
@@ -241,19 +241,19 @@ finish_shape_move :: proc(s: ^State) -> raster.Rect {
 	if shape == nil {
 		return {}
 	}
-	shape.offset[0] += dx
-	shape.offset[1] += dy
+	before := shape_bounds(s, s.selected)
+	shape.offset = s.shape_drag_start_offset + Point{dx, dy}
 	push_edit(s, Edit_Move{id = s.selected, delta = {dx, dy}})
 	// Effects recompute their cache at the new position.
 	effect_recompute(s, s.selected)
-	dirty := grow_ui(s, shape_bounds(s, s.selected))
+	dirty := grow_ui(s, raster.rect_union(before, shape_bounds(s, s.selected)))
 	rebuild_layer(s, dirty)
 	return dirty
 }
 
 // Moves the selected shape by the pointer delta during a move drag.
 @(private)
-move_selected_shape :: proc(s: ^State, from, to: Point) -> raster.Rect {
+move_selected_shape :: proc(s: ^State, to: Point) -> raster.Rect {
 	if s.selected == NO_SHAPE {
 		return {}
 	}
@@ -262,8 +262,7 @@ move_selected_shape :: proc(s: ^State, from, to: Point) -> raster.Rect {
 		return {}
 	}
 	before := shape_bounds(s, s.selected)
-	shape.offset[0] += to[0] - from[0]
-	shape.offset[1] += to[1] - from[1]
+	shape.offset = s.shape_drag_start_offset + (to - s.shape_drag_start)
 	// Effects show only an outline while moving; the cache is recomputed on release.
 	switch k in shape.kind {
 	case Blur_Shape:

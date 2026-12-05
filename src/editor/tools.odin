@@ -239,11 +239,12 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 	previous := s.handoff_previous
 	if k.kind == .Pen || k.kind == .Marker {
 		if k.count < 2 {
+			dirty := points_bounds_of_recovered(s, k.first, k.count)
 			// Drop the single stored point.
 			if k.count == 1 {
 				resize(&s.points, int(k.first))
 			}
-			return points_bounds_of_recovered(s, k.first, k.count)
+			return dirty
 		}
 		kind: Shape_Kind = Pen_Shape {
 			first = k.first,

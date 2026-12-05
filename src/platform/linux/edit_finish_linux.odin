@@ -68,6 +68,8 @@ finish_copy :: proc(
 	}
 	// The session arena is destroyed by edit's defer; clipboard bytes use the heap allocator.
 
+	input_set_repeat(inp, false)
+	_ = linux.epoll_ctl(epfd, .DEL, inp.repeat_timer, nil)
 	if serve_err := serve_clipboard(d, clipboard, epfd); serve_err != nil {
 		fmt.eprintf("oshot: copy failed: %v\n", serve_err)
 	}
@@ -78,19 +80,7 @@ finish_copy :: proc(
 // Serves clipboard requests until the source is cancelled or a signal arrives.
 @(private, require_results)
 serve_clipboard :: proc(d: ^Display, clipboard: ^Clipboard, epfd: linux.Fd) -> Error {
-	mask: linux.Sig_Set
-	sig_add(&mask, int(linux.Signal.SIGINT))
-	sig_add(&mask, int(linux.Signal.SIGTERM))
-	_ = linux.rt_sigprocmask(.SIG_BLOCK, &mask, nil)
-	signal_fd, signal_err := signalfd(&mask, i32(SFD_NONBLOCK | SFD_CLOEXEC))
-	if signal_err != nil {
-		return signal_err
-	}
-	defer _ = linux.close(signal_fd)
-	add_epoll(epfd, signal_fd, TAG_SIGNAL) or_return
-	if d.conn.fd >= 0 {
-		add_epoll(epfd, d.conn.fd, TAG_DISPLAY) or_return
-	}
+	defer abort_sends(clipboard)
 
 	ready: [8]linux.EPoll_Event
 	for !clipboard.cancelled {
@@ -108,6 +98,9 @@ serve_clipboard :: proc(d: ^Display, clipboard: ^Clipboard, epfd: linux.Fd) -> E
 			tag := ready[i].data.u64
 			if tag == TAG_SIGNAL {
 				return nil
+			}
+			if tag == TAG_REPEAT {
+				continue
 			}
 			if clipboard_outgoing(clipboard, tag) {
 				continue
@@ -136,26 +129,25 @@ serve_clipboard :: proc(d: ^Display, clipboard: ^Clipboard, epfd: linux.Fd) -> E
 
 // Exports the action rect and writes it to the save folder; the editor stays open on error.
 @(private)
-finish_save :: proc(state: ^editor.State) {
+finish_save :: proc(state: ^editor.State, cfg: settings.Settings) -> bool {
 	rect := editor.action_rect(state)
 	bytes, export_err := editor.export_png(state, rect)
 	if export_err != nil {
 		fmt.eprintf("oshot: save failed: %v\n", export_err)
-		return
+		return false
 	}
 	defer delete(bytes)
 
-	cfg := load_settings()
-	defer settings.destroy(&cfg)
 	dir, ok := save_folder(cfg)
 	if !ok {
 		fmt.eprintf("oshot: save failed: no HOME for the default folder\n")
-		return
+		return false
 	}
 	_, save_err := editor.save_png(dir, bytes, time.now())
 	if save_err != nil {
 		fmt.eprintf("oshot: save failed: %v\n", save_err)
-		return
+		return false
 	}
 	fmt.eprintf("oshot: saved %d bytes\n", len(bytes))
+	return true
 }

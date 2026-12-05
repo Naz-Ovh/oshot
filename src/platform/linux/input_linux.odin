@@ -126,6 +126,9 @@ translate_key :: proc(
 		press.key = .Char
 		press.text = r
 		press.char = lower_rune(r)
+		if press.ctrl || press.alt {
+			press.char = lower_rune(xkb.keysym_rune(&inp.xkb, sym))
+		}
 	}
 	if count^ >= MAX_EVENTS {
 		return false

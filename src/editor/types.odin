@@ -104,45 +104,46 @@ Drag :: struct {
 
 // State holds the whole editor view; the backend owns one instance.
 State :: struct {
-	image:            raster.Pixels, // the capture, read-only
-	screens:          [MAX_SCREENS]raster.Rect, // monitor slices in capture pixels
-	screen_count:     int,
-	ui_scale:         f32, // capture pixels per logical pixel
-	selection:        raster.Rect, // empty = none
-	drag:             Drag,
-	pointer:          Point,
-	cursor:           Cursor,
-	border:           i32,
-	handle_size:      i32,
-	hit_radius:       i32,
+	image:                   raster.Pixels, // the capture, read-only
+	screens:                 [MAX_SCREENS]raster.Rect, // monitor slices in capture pixels
+	screen_count:            int,
+	ui_scale:                f32, // capture pixels per logical pixel
+	selection:               raster.Rect, // empty = none
+	drag:                    Drag,
+	pointer:                 Point,
+	cursor:                  Cursor,
+	border:                  i32,
+	handle_size:             i32,
+	hit_radius:              i32,
 
 	// Annotation state.
-	shapes:           [dynamic]Shape, // append-only; index is Shape_Id
-	points:           [dynamic]Point, // flat pen/marker points
-	mask:             raster.Mask, // image-sized, zeroed
-	layer:            raster.Pixels, // image-sized, premultiplied, zeroed
-	tool:             Tool,
-	style:            Style,
-	selected:         Shape_Id, // or NO_SHAPE
-	drawing:          Shape_Known, // the live shape being dragged
-	shape_dragging:   bool, // Select tool moving a shape
-	shape_drag_start: Point,
-	handoff_previous: raster.Rect, // previous live-shape bounds during a drag
-	point_last:       Point, // last pen/marker point
-	point_has_last:   bool,
-	undo_stack:       [dynamic]Edit,
-	redo_stack:       [dynamic]Edit,
+	shapes:                  [dynamic]Shape, // append-only; index is Shape_Id
+	points:                  [dynamic]Point, // flat pen/marker points
+	mask:                    raster.Mask, // image-sized, zeroed
+	layer:                   raster.Pixels, // image-sized, premultiplied, zeroed
+	tool:                    Tool,
+	style:                   Style,
+	selected:                Shape_Id, // or NO_SHAPE
+	drawing:                 Shape_Known, // the live shape being dragged
+	shape_dragging:          bool, // Select tool moving a shape
+	shape_drag_start:        Point,
+	shape_drag_start_offset: Point,
+	handoff_previous:        raster.Rect, // previous live-shape bounds during a drag
+	point_last:              Point, // last pen/marker point
+	point_has_last:          bool,
+	undo_stack:              [dynamic]Edit,
+	redo_stack:              [dynamic]Edit,
 
 	// Text runs and their rasterized bitmaps.
-	runs:             [dynamic]Text_Run,
-	text_bytes:       [dynamic]u8, // append-only; runs refer to ranges
-	bitmap_allocator: runtime.Allocator, // process heap for bitmaps and effect caches
-	request_scratch:  [MAX_TEXT_REQUESTS]Text_Request,
-	typed:            Text_Typing, // active text-editing session, if any
-	blur_scratch:     []u32, // shared blur working buffer; grown on demand
-	symbol_picker:    Symbol_Picker, // open symbols panel state
-	symbol_index:     int, // chosen symbol index, or -1
-	size_label:       Text_Run_Id, // size label run, or NO_RUN
+	runs:                    [dynamic]Text_Run,
+	text_bytes:              [dynamic]u8, // append-only; runs refer to ranges
+	bitmap_allocator:        runtime.Allocator, // process heap for bitmaps and effect caches
+	request_scratch:         [MAX_TEXT_REQUESTS]Text_Request,
+	typed:                   Text_Typing, // active text-editing session, if any
+	blur_scratch:            []u32, // shared blur working buffer; grown on demand
+	symbol_picker:           Symbol_Picker, // open symbols panel state
+	symbol_index:            int, // chosen symbol index, or -1
+	size_label:              Text_Run_Id, // size label run, or NO_RUN
 }
 
 // Shape_Known is the in-progress drawing: a kind plus the points captured so far.

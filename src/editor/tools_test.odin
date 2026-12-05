@@ -101,3 +101,21 @@ test_shift_constrains_rect_to_square :: proc(t: ^testing.T) {
 	b := constrain(&s, {10, 10}, {60, 30}, true)
 	testing.expect_value(t, b, Point{60, 60})
 }
+
+@(test)
+test_single_point_stroke_is_discarded :: proc(t: ^testing.T) {
+	tools := [2]Tool{.Pen, .Marker}
+	for tool in tools {
+		s := test_state(200, 200)
+		s.tool = tool
+		update(
+			&s,
+			[]Event {
+				Pointer_Button{pos = {20, 20}, pressed = true},
+				Pointer_Button{pos = {20, 20}, pressed = false},
+			},
+		)
+		testing.expect_value(t, len(s.points), 0)
+		testing.expect_value(t, len(s.shapes), 0)
+	}
+}
