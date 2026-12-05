@@ -1,7 +1,6 @@
-package platform_linux
+package editor
 
-import editor "../../editor"
-import "../../settings"
+import "../settings"
 import "core:testing"
 
 @(test)
@@ -24,16 +23,16 @@ test_parse_hex_color :: proc(t: ^testing.T) {
 
 @(test)
 test_tool_from_name :: proc(t: ^testing.T) {
-	testing.expect_value(t, tool_from_name("select"), editor.Tool.Select)
-	testing.expect_value(t, tool_from_name("rectangle"), editor.Tool.Rectangle)
-	testing.expect_value(t, tool_from_name("text"), editor.Tool.Text)
-	testing.expect_value(t, tool_from_name("pixelate"), editor.Tool.Pixelate)
-	testing.expect_value(t, tool_from_name("nope"), editor.Tool.Select)
+	testing.expect_value(t, tool_from_name("select"), Tool.Select)
+	testing.expect_value(t, tool_from_name("rectangle"), Tool.Rectangle)
+	testing.expect_value(t, tool_from_name("text"), Tool.Text)
+	testing.expect_value(t, tool_from_name("pixelate"), Tool.Pixelate)
+	testing.expect_value(t, tool_from_name("nope"), Tool.Select)
 }
 
 @(test)
 test_apply_settings_to_state :: proc(t: ^testing.T) {
-	state: editor.State
+	state: State
 	state.ui_scale = 2
 	cfg := settings.Settings {
 		color = "#00ff00",
@@ -43,5 +42,5 @@ test_apply_settings_to_state :: proc(t: ^testing.T) {
 	apply_settings(&state, cfg)
 	testing.expect_value(t, state.style.color, u32(0xFF00FF00))
 	testing.expect_value(t, state.style.width, f32(20))
-	testing.expect_value(t, state.tool, editor.Tool.Blur)
+	testing.expect_value(t, state.tool, Tool.Blur)
 }

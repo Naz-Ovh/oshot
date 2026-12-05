@@ -92,7 +92,7 @@ edit :: proc() -> int {
 
 	cfg := load_settings()
 	defer settings.destroy(&cfg)
-	apply_settings(&state, cfg)
+	editor.apply_settings(&state, cfg)
 
 	inp: Input
 	if inp_err := input_init(&inp); inp_err != nil {
@@ -548,73 +548,4 @@ sig_add :: proc(set: ^linux.Sig_Set, sig: int) {
 	index := (sig - 1) / bits
 	bit := uint((sig - 1) % bits)
 	set[index] |= 1 << bit
-}
-
-// Applies the settings color, width and starting tool to the editor state.
-@(private)
-apply_settings :: proc(state: ^editor.State, cfg: settings.Settings) {
-	if color, ok := parse_hex_color(cfg.color); ok {
-		state.style.color = color
-	}
-	state.style.width = f32(cfg.width) * state.ui_scale
-	state.tool = tool_from_name(cfg.tool)
-}
-
-// Converts "#RRGGBB" into an opaque 0xAARRGGBB color.
-@(private)
-parse_hex_color :: proc(value: string) -> (color: u32, ok: bool) {
-	if len(value) != 7 || value[0] != '#' {
-		return 0, false
-	}
-	digits: u32
-	for i in 1 ..< 7 {
-		nibble, nibble_ok := hex_digit(value[i])
-		if !nibble_ok {
-			return 0, false
-		}
-		digits = digits << 4 | u32(nibble)
-	}
-	return 0xFF00_0000 | u32(digits), true
-}
-
-// Returns the value of one hexadecimal digit.
-@(private)
-hex_digit :: proc(c: u8) -> (u8, bool) {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0', true
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10, true
-	case c >= 'A' && c <= 'F':
-		return c - 'A' + 10, true
-	}
-	return 0, false
-}
-
-// Maps a settings tool name to an editor tool; unknown names fall back to Select.
-@(private)
-tool_from_name :: proc(name: string) -> editor.Tool {
-	switch name {
-	case "rectangle":
-		return .Rectangle
-	case "ellipse":
-		return .Ellipse
-	case "line":
-		return .Line
-	case "arrow":
-		return .Arrow
-	case "pen":
-		return .Pen
-	case "marker":
-		return .Marker
-	case "text":
-		return .Text
-	case "badge":
-		return .Badge
-	case "blur":
-		return .Blur
-	case "pixelate":
-		return .Pixelate
-	}
-	return .Select
 }
