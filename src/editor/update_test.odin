@@ -140,3 +140,65 @@ test_typing_shortcuts_commit_session_before_action :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+@(test)
+test_shape_move_dirty_covers_selection_box :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	id := test_rect(&s, {20, 20}, {80, 80})
+	s.selected = id
+	s.shape_dragging = true
+	s.shape_drag_start = {20, 20}
+	before := shape_bounds(&s, id)
+	result := update(&s, []Event{Pointer_Move{pos = {35, 30}}})
+	after := shape_bounds(&s, id)
+	expected := grow_ui(&s, raster.rect_union(before, after))
+	testing.expect(t, result.dirty.x <= expected.x)
+	testing.expect(t, result.dirty.y <= expected.y)
+	testing.expect(t, result.dirty.x + result.dirty.w >= expected.x + expected.w)
+	testing.expect(t, result.dirty.y + result.dirty.h >= expected.y + expected.h)
+}
+
+@(test)
+test_update_ctrl_c_copies :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	testing.expect_value(
+		t,
+		update(&s, []Event{Key_Press{key = .Char, char = 'c'}}).finish,
+		Finish.None,
+	)
+	testing.expect_value(
+		t,
+		update(&s, []Event{Key_Press{key = .Char, char = 'c', ctrl = true}}).finish,
+		Finish.Copy,
+	)
+
+	new_text_at(&s, {30, 30})
+	update(&s, []Event{Key_Press{key = .Char, char = 'a', text = 'a'}})
+	result := update(&s, []Event{Key_Press{key = .Char, char = 'c', ctrl = true}})
+	testing.expect(t, !s.typed.active)
+	testing.expect_value(t, result.finish, Finish.Copy)
+	testing.expect(t, len(s.undo_stack) > 0)
+}
+
+@(test)
+test_selection_move_dirties_previous_toolbar :: proc(t: ^testing.T) {
+	s := test_state(1200, 800)
+	s.selection = raster.Rect{100, 100, 300, 200}
+	old_toolbar := toolbar_rect(&s)
+	testing.expect(t, !raster.rect_empty(old_toolbar))
+
+	press := update(&s, []Event{Pointer_Button{pos = {200, 200}, pressed = true}})
+	testing.expect(t, press.dirty.x <= old_toolbar.x)
+	testing.expect(t, press.dirty.y <= old_toolbar.y)
+	testing.expect(t, press.dirty.x + press.dirty.w >= old_toolbar.x + old_toolbar.w)
+	testing.expect(t, press.dirty.y + press.dirty.h >= old_toolbar.y + old_toolbar.h)
+
+	update(&s, []Event{Pointer_Move{pos = {280, 260}}})
+	release := update(&s, []Event{Pointer_Button{pos = {280, 260}, pressed = false}})
+	new_toolbar := toolbar_rect(&s)
+	testing.expect(t, new_toolbar != old_toolbar)
+	testing.expect(t, release.dirty.x <= new_toolbar.x)
+	testing.expect(t, release.dirty.y <= new_toolbar.y)
+	testing.expect(t, release.dirty.x + release.dirty.w >= new_toolbar.x + new_toolbar.w)
+	testing.expect(t, release.dirty.y + release.dirty.h >= new_toolbar.y + new_toolbar.h)
+}

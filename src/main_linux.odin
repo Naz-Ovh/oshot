@@ -47,7 +47,7 @@ run_platform :: proc(command: Command, args: []string) -> int {
 	return 0
 }
 
-// Prints the settings file path and every value; a broken file reports once and uses defaults.
+// Prints the settings file path and every value; returns non-zero if loading fails.
 @(require_results)
 print_settings :: proc() -> int {
 	path, ok := platform.settings_path(context.temp_allocator)
@@ -57,7 +57,7 @@ print_settings :: proc() -> int {
 	}
 	cfg, line, err := settings.load(path)
 	if err != nil {
-		fmt.eprintf("oshot: settings: line %d: %v\n", line, err)
+		report_settings_error(line, err)
 		settings.destroy(&cfg)
 		return 1
 	}
@@ -82,7 +82,7 @@ set_setting :: proc(key, value: string) -> int {
 	}
 	cfg, line, err := settings.load(path, context.allocator)
 	if err != nil {
-		fmt.eprintf("oshot: settings: line %d: %v\n", line, err)
+		report_settings_error(line, err)
 		settings.destroy(&cfg)
 		return 1
 	}
@@ -109,6 +109,16 @@ set_setting :: proc(key, value: string) -> int {
 	}
 	fmt.printf("oshot: %s = %s\n", key, value)
 	return 0
+}
+
+// Prints a settings load error with the line number when available.
+@(private)
+report_settings_error :: proc(line: int, err: settings.Error) {
+	if line > 0 {
+		fmt.eprintf("oshot: settings: line %d: %v\n", line, err)
+	} else {
+		fmt.eprintf("oshot: settings: %v\n", err)
+	}
 }
 
 // rule_for explains what a rejected value must look like.

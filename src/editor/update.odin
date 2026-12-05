@@ -7,6 +7,11 @@ import "core:math"
 update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	old_selection := s.selection
 	old_label := size_label_rect(s)
+	old_toolbar := toolbar_rect(s)
+	old_symbols := symbol_panel_rect(s)
+	old_selected := s.selected
+	old_selected_box := grow_ui(s, shape_bounds(s, s.selected))
+	old_caret := caret_rect(s)
 	finished := false
 	for ev in events {
 		if finished {
@@ -45,6 +50,26 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	if old_selection != s.selection {
 		result.dirty = raster.rect_union(result.dirty, grow_ui(s, old_label))
 		update_size_label(s, &result.dirty)
+	}
+	ui_pairs := [3][2]raster.Rect {
+		{old_toolbar, toolbar_rect(s)},
+		{old_symbols, symbol_panel_rect(s)},
+		{old_caret, caret_rect(s)},
+	}
+	for pair in ui_pairs {
+		if pair[0] != pair[1] {
+			result.dirty = raster.rect_union(
+				result.dirty,
+				raster.rect_union(grow_ui(s, pair[0]), grow_ui(s, pair[1])),
+			)
+		}
+	}
+	new_selected_box := grow_ui(s, shape_bounds(s, s.selected))
+	if s.selected != old_selected || new_selected_box != old_selected_box {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(old_selected_box, new_selected_box),
+		)
 	}
 	result.text_requests = collect_requests(s)
 	return
@@ -291,7 +316,7 @@ move_selected_shape :: proc(s: ^State, to: Point) -> raster.Rect {
 	after := shape_bounds(s, s.selected)
 	dirty := raster.rect_union(before, after)
 	rebuild_layer(s, dirty)
-	return dirty
+	return grow_ui(s, dirty)
 }
 
 // Handles a key press; returns the dirty rect and any finish.
@@ -318,6 +343,9 @@ key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finis
 		case .Char:
 			if e.ctrl {
 				// Keep the editor-wide shortcuts while typing.
+				if e.char == 'c' {
+					return end_typing(s), .Copy
+				}
 				if e.char == 's' {
 					return end_typing(s), .Save
 				}
@@ -358,6 +386,9 @@ key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finis
 	case .Delete, .Backspace:
 		return delete_selected(s), .None
 	case .Char:
+		if e.ctrl && e.char == 'c' {
+			return {}, .Copy
+		}
 		if e.ctrl && e.char == 's' {
 			return {}, .Save
 		}

@@ -152,21 +152,26 @@ mask_ellipse :: proc(m: Mask, center, radii: [2]f32, half_width: f32) -> Rect {
 		py := f32(y) + 0.5 - center[1]
 		for x in bounds.x ..< bounds.x + bounds.w {
 			px := f32(x) + 0.5 - center[0]
-			nx := px / radii[0]
-			ny := py / radii[1]
-			norm := math.sqrt(nx * nx + ny * ny)
-			// Normalize the implicit ellipse distance by its local gradient.
-			gradient := math.sqrt(
-				(nx / radii[0]) * (nx / radii[0]) + (ny / radii[1]) * (ny / radii[1]),
-			)
-			d := -min(radii[0], radii[1])
-			if gradient > 0 {
-				d = (norm - 1) * norm / gradient
-			}
+			d := ellipse_distance(px, py, radii)
 			mask_put(m, x, y, edge_coverage(abs(d) - half_width))
 		}
 	}
 	return bounds
+}
+
+// Returns the gradient-normalized signed distance to an axis-aligned ellipse.
+@(private)
+ellipse_distance :: proc "contextless" (dx, dy: f32, radii: [2]f32) -> f32 {
+	nx := dx / radii[0]
+	ny := dy / radii[1]
+	norm := math.sqrt(nx * nx + ny * ny)
+	gradient := math.sqrt(
+		(nx / radii[0]) * (nx / radii[0]) + (ny / radii[1]) * (ny / radii[1]),
+	)
+	if gradient > 0 {
+		return (norm - 1) * norm / gradient
+	}
+	return -min(radii[0], radii[1])
 }
 
 // Draws a filled triangle into the mask (either winding).
@@ -260,11 +265,10 @@ mask_ellipse_filled :: proc(m: Mask, center, radii: [2]f32) -> Rect {
 		return bounds
 	}
 	for y in bounds.y ..< bounds.y + bounds.h {
-		py := (f32(y) + 0.5 - center[1]) / radii[1]
+		py := f32(y) + 0.5 - center[1]
 		for x in bounds.x ..< bounds.x + bounds.w {
-			px := (f32(x) + 0.5 - center[0]) / radii[0]
-			d := (math.sqrt(px * px + py * py) - 1) * min(radii[0], radii[1])
-			mask_put(m, x, y, edge_coverage(d))
+			px := f32(x) + 0.5 - center[0]
+			mask_put(m, x, y, edge_coverage(ellipse_distance(px, py, radii)))
 		}
 	}
 	return bounds

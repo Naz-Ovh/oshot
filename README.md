@@ -72,7 +72,7 @@ Press the hotkey to freeze the screen and open the editor over it.
 | drag | draw the selection |
 | drag inside | move the selection |
 | drag a handle | resize the selection |
-| `Enter` | copy the selection to the clipboard and close |
+| `Enter` / `Ctrl+C` | copy the selection to the clipboard and close |
 | `Ctrl+S` | save the selection as a PNG and close |
 | `Esc` | cancel and close |
 | arrows | move the selection by 1 pixel |

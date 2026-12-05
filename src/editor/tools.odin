@@ -69,7 +69,7 @@ apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 	after := shape_bounds(s, s.selected)
 	dirty := raster.rect_union(before, after)
 	rebuild_layer(s, dirty)
-	return dirty
+	return grow_ui(s, dirty)
 }
 
 // Sets the active tool and clears shape selection.
@@ -127,7 +127,7 @@ start_shape :: proc(s: ^State, p: Point) {
 	}
 }
 
-// Updates the live shape to the pointer, constraining with shift when requested.
+// Returns the bounds of the live drawing.
 @(private)
 live_bounds :: proc(s: ^State) -> raster.Rect {
 	return live_shape_bounds(s)
@@ -140,30 +140,6 @@ live_shape_bounds :: proc(s: ^State) -> raster.Rect {
 	}
 	value := live_shape(s)
 	return shape_bounds_value(s, &value)
-}
-
-// Returns integer bounds of a point range.
-@(private)
-points_bounds_of :: proc(s: ^State, first, count: u32) -> raster.Rect {
-	if count == 0 {
-		return {}
-	}
-	x0, y0 := s.points[first][0], s.points[first][1]
-	x1, y1 := x0, y0
-	for i in 1 ..< int(count) {
-		p := s.points[first + u32(i)]
-		x0 = min(x0, p[0])
-		y0 = min(y0, p[1])
-		x1 = max(x1, p[0])
-		y1 = max(y1, p[1])
-	}
-	pad := s.style.width + 2
-	return raster.Rect {
-		i32(math.floor(x0 - pad)),
-		i32(math.floor(y0 - pad)),
-		i32(math.ceil(x1 + pad)) - i32(math.floor(x0 - pad)),
-		i32(math.ceil(y1 + pad)) - i32(math.floor(y0 - pad)),
-	}
 }
 
 // Adds a point to a pen/marker drag when it moved at least one pixel.
@@ -192,7 +168,7 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 	s.handoff_previous = {}
 	if k.kind == .Pen || k.kind == .Marker {
 		if k.count < 2 {
-			dirty := points_bounds_of_recovered(s, k.first, k.count)
+			dirty := points_bounds_of_recovered(s, k.kind, k.first, k.count)
 			// Drop the single stored point.
 			if k.count == 1 {
 				resize(&s.points, int(k.first))
@@ -266,11 +242,11 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 
 // Returns bounds using the still-stored points before a drop resizes them.
 @(private)
-points_bounds_of_recovered :: proc(s: ^State, first, count: u32) -> raster.Rect {
+points_bounds_of_recovered :: proc(s: ^State, kind: Tool, first, count: u32) -> raster.Rect {
 	if count == 0 {
 		return {}
 	}
-	pad := s.style.width + 2
+	pad := (s.style.width * 2 if kind == .Marker else s.style.width) + 2
 	p := s.points[first]
 	return raster.Rect {
 		i32(math.floor(p[0] - pad)),
