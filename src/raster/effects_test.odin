@@ -9,6 +9,19 @@ effect_image :: proc(w, h: i32) -> Pixels {
 }
 
 @(test)
+test_blit_over_far_from_origin :: proc(t: ^testing.T) {
+	dst := effect_image(400, 300)
+	src := effect_image(14, 25)
+	for &p in src.data {
+		p = 0xFFFF_FFFF
+	}
+	blit_over(dst, 300, 200, src)
+	testing.expect_value(t, dst.data[200 * 400 + 300], u32(0xFFFF_FFFF))
+	testing.expect_value(t, dst.data[224 * 400 + 313], u32(0xFFFF_FFFF))
+	testing.expect_value(t, dst.data[0], u32(0))
+}
+
+@(test)
 test_blit_rect_over_offset :: proc(t: ^testing.T) {
 	dst := effect_image(8, 8)
 	src := effect_image(4, 4)
