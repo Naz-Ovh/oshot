@@ -112,3 +112,19 @@ test_full_batch_preserves_button_by_discarding_motion :: proc(t: ^testing.T) {
 	_, ok := events[MAX_EVENTS - 1].(editor.Pointer_Button)
 	testing.expect(t, ok)
 }
+
+@(test)
+test_full_batch_preserves_keyboard_shortcut :: proc(t: ^testing.T) {
+	inp: Input
+	if !testing.expect(t, input_init(&inp) == nil) {return}
+	defer input_destroy(&inp)
+	if !testing.expect(t, xkb.set_keymap_names(&inp.xkb, "us") == nil) {return}
+	events: [MAX_EVENTS]editor.Event
+	count := 0
+	push_event(&events, &count, editor.Pointer_Move{pos = {3, 4}})
+	for _ in 1 ..< MAX_EVENTS {push_event(&events, &count, editor.Key_Press{key = .Left})}
+	testing.expect(t, translate_key(&inp, 31, &events, &count))
+	press, ok := events[MAX_EVENTS - 1].(editor.Key_Press)
+	testing.expect(t, ok)
+	testing.expect_value(t, press.char, 's')
+}

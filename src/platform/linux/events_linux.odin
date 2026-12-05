@@ -249,16 +249,16 @@ pointer_move :: proc(
 
 // Appends one editor event when there is room.
 @(private)
-push_event :: proc(events: ^[MAX_EVENTS]editor.Event, count: ^int, ev: editor.Event) {
+push_event :: proc(events: ^[MAX_EVENTS]editor.Event, count: ^int, ev: editor.Event) -> bool {
 	if _, is_move := ev.(editor.Pointer_Move); is_move && count^ > 0 {
 		if _, previous_move := events[count^ - 1].(editor.Pointer_Move); previous_move {
 			events[count^ - 1] = ev
-			return
+			return true
 		}
 	}
 	if count^ == MAX_EVENTS {
 		if _, is_move := ev.(editor.Pointer_Move); is_move {
-			return
+			return false
 		}
 		for i in 0 ..< count^ {
 			if _, is_move := events[i].(editor.Pointer_Move); is_move {
@@ -271,7 +271,9 @@ push_event :: proc(events: ^[MAX_EVENTS]editor.Event, count: ^int, ev: editor.Ev
 	if count^ < MAX_EVENTS {
 		events[count^] = ev
 		count^ += 1
+		return true
 	}
+	return false
 }
 
 // Returns the index of the screen whose surface matches, or -1.

@@ -132,12 +132,7 @@ translate_key :: proc(
 			press.char = lower_rune(xkb.keysym_rune(&inp.xkb, sym))
 		}
 	}
-	if count^ >= MAX_EVENTS {
-		return false
-	}
-	events[count^] = press
-	count^ += 1
-	return true
+	return push_event(events, count, press)
 }
 
 // Returns the lower-case form of an ASCII letter.
