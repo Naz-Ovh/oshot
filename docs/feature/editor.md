@@ -70,8 +70,9 @@ toolbar are never exported.
 ## Text, badges and symbols
 
 - **Text** (`T`): click to place a caret and type. Click an existing text shape
-  to edit it. `Backspace` and `Delete` remove one character; `←`/`→` move the
-  caret one character; `Shift+Enter` starts a new line; `Enter`, `Esc` or a click
+  to edit it. `Backspace` and `Delete` remove one character; `Ctrl+Backspace`
+  deletes the previous word; `←`/`→` move the caret one character;
+  `Shift+Enter` starts a new line; `Enter`, `Ctrl+Enter`, `Esc` or a click
   elsewhere ends editing. The width setting chooses the text size.
 - **Badges** (`B`): each click places the next number (1, 2, 3, …) in a filled
   circle in the current color. Undoing a badge makes its number available again.

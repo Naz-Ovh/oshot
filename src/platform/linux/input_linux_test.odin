@@ -5,6 +5,49 @@ import "core:testing"
 import "xkb"
 
 @(test)
+test_translate_modifier_keys_emit_nothing :: proc(t: ^testing.T) {
+	inp: Input
+	if !testing.expect(t, input_init(&inp) == nil) {
+		return
+	}
+	defer input_destroy(&inp)
+	if !testing.expect(t, xkb.set_keymap_names(&inp.xkb, "us") == nil) {
+		return
+	}
+	events: [MAX_EVENTS]editor.Event
+	// Shift_L (keycode 42) and Control_L (29) have no UTF-8 text and must not
+	// emit a Char event (previously they produced U+FFFD, shown as '?').
+	for code in ([2]u32{42, 29}) {
+		count := 0
+		ok := translate_key(&inp, code, &events, &count)
+		testing.expectf(t, !ok && count == 0, "keycode %d emitted %d events", code, count)
+	}
+}
+
+@(test)
+test_translate_shifted_letter_is_uppercase :: proc(t: ^testing.T) {
+	inp: Input
+	if !testing.expect(t, input_init(&inp) == nil) {
+		return
+	}
+	defer input_destroy(&inp)
+	if !testing.expect(t, xkb.set_keymap_names(&inp.xkb, "us") == nil) {
+		return
+	}
+	shift := xkb.mod_mask(&inp.xkb, "Shift")
+	xkb.update_mods(&inp.xkb, shift, 0, 0, 0)
+	events: [MAX_EVENTS]editor.Event
+	count := 0
+	ok := translate_key(&inp, 30, &events, &count)
+	testing.expect(t, ok)
+	testing.expect_value(t, count, 1)
+	press, is_press := events[0].(editor.Key_Press)
+	testing.expect(t, is_press)
+	testing.expect_value(t, press.text, 'A')
+	testing.expect_value(t, press.char, 'a')
+}
+
+@(test)
 test_translate_key_produces_text :: proc(t: ^testing.T) {
 	inp: Input
 	if !testing.expect(t, input_init(&inp) == nil) {

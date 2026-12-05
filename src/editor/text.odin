@@ -230,6 +230,53 @@ delete_back :: proc(text: string, caret_in: int) -> (out: string, new_caret: int
 	return concat3(text[:start], "", text[caret:]), start
 }
 
+// word_left returns the byte offset of the start of the word before the caret.
+word_left :: proc(text: string, caret_in: int) -> int {
+	caret := clamp_caret(text, caret_in)
+	c := caret
+	// Skip trailing whitespace.
+	for c > 0 {
+		r := rune_before(text, c)
+		if !is_space(r) {
+			break
+		}
+		c = caret_left(text, c)
+	}
+	// Skip the word itself.
+	for c > 0 {
+		r := rune_before(text, c)
+		if is_space(r) {
+			break
+		}
+		c = caret_left(text, c)
+	}
+	return c
+}
+
+// Deletes the word before the caret; returns the new text and caret.
+delete_word_back :: proc(text: string, caret_in: int) -> (out: string, new_caret: int) {
+	caret := clamp_caret(text, caret_in)
+	start := word_left(text, caret)
+	if start == caret {
+		return text, caret
+	}
+	return concat3(text[:start], "", text[caret:]), start
+}
+
+// rune_before returns the rune ending at byte offset end.
+@(private)
+rune_before :: proc(text: string, end: int) -> rune {
+	start := caret_left(text, end)
+	r, _ := utf8.decode_rune_in_string(text[start:end])
+	return r
+}
+
+// is_space reports whether r is whitespace or a line break.
+@(private)
+is_space :: proc(r: rune) -> bool {
+	return r == ' ' || r == '\t' || r == '\n' || r == '\r'
+}
+
 // Deletes the rune after the caret; returns the new text and caret.
 delete_forward :: proc(text: string, caret_in: int) -> (out: string, new_caret: int) {
 	caret := clamp_caret(text, caret_in)

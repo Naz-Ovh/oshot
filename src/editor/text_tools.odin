@@ -176,6 +176,30 @@ type_edit :: proc(s: ^State, key: Key, shift: bool) -> raster.Rect {
 	return grow_ui(s, raster.rect_union(before, after))
 }
 
+// Deletes the word before the caret in the active text shape.
+type_delete_word :: proc(s: ^State) -> raster.Rect {
+	if !s.typed.active {
+		return {}
+	}
+	index := int(u32(s.typed.shape))
+	if index >= len(s.shapes) {
+		return {}
+	}
+	ts := s.shapes[index].kind.(Text_Shape)
+	run := &s.runs[int(u32(ts.run))]
+	old := run_text(s, run^)
+	before := shape_bounds(s, s.typed.shape)
+	new_text, new_caret := delete_word_back(old, s.typed.caret)
+	s.typed.caret = new_caret
+	if new_text != old {
+		set_run_text(s, ts.run, new_text)
+	}
+	after := shape_bounds(s, s.typed.shape)
+	rebuild_layer(s, raster.rect_union(before, after))
+	update_caret_run(s)
+	return grow_ui(s, raster.rect_union(before, after))
+}
+
 // Places a numbered badge at p.
 press_badge :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	number := next_badge_number(s)

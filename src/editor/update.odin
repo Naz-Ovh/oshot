@@ -291,15 +291,24 @@ move_selected_shape :: proc(s: ^State, from, to: Point) -> raster.Rect {
 
 // Handles a key press; returns the dirty rect and any finish.
 key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finish) {
-	// Typing mode captures most keys; Esc/Enter end it.
+	// Typing mode captures most keys; Enter, Esc or Ctrl+Enter end it.
 	if s.typed.active {
 		switch e.key {
-		case .Escape, .Enter:
-			if e.key == .Enter && e.shift {
+		case .Escape:
+			return end_typing(s), .None
+		case .Enter:
+			// Shift+Enter starts a new line; Enter or Ctrl+Enter ends typing.
+			if e.shift {
 				return type_edit(s, .Enter, true), .None
 			}
 			return end_typing(s), .None
-		case .Backspace, .Delete, .Left, .Right:
+		case .Backspace:
+			// Ctrl+Backspace deletes the word before the caret.
+			if e.ctrl {
+				return type_delete_word(s), .None
+			}
+			return type_edit(s, e.key, e.shift), .None
+		case .Delete, .Left, .Right:
 			return type_edit(s, e.key, e.shift), .None
 		case .Char:
 			if e.ctrl {

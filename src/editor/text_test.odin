@@ -184,3 +184,47 @@ test_shift_enter_inserts_newline :: proc(t: ^testing.T) {
 	ts, _ := s.shapes[0].kind.(Text_Shape)
 	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "a\nb")
 }
+
+@(test)
+test_delete_word_back :: proc(t: ^testing.T) {
+	text := "hello brave world"
+	out, caret := delete_word_back(text, len(text))
+	testing.expect_value(t, out, "hello brave ")
+	testing.expect_value(t, caret, len("hello brave "))
+
+	out2, caret2 := delete_word_back("hello brave   ", len("hello brave   "))
+	testing.expect_value(t, out2, "hello ")
+	testing.expect_value(t, caret2, len("hello "))
+
+	out3, caret3 := delete_word_back("abc", 0)
+	testing.expect_value(t, out3, "abc")
+	testing.expect_value(t, caret3, 0)
+}
+
+@(test)
+test_ctrl_backspace_deletes_word :: proc(t: ^testing.T) {
+	s := test_state(300, 200)
+	s.tool = .Text
+	update(&s, []Event{Pointer_Button{pos = {20, 20}, pressed = true}})
+	for ch in "hello brave world" {
+		update(&s, []Event{Key_Press{key = .Char, char = ch, text = ch}})
+	}
+	update(&s, []Event{Key_Press{key = .Backspace, ctrl = true}})
+	ts, _ := s.shapes[0].kind.(Text_Shape)
+	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "hello brave ")
+}
+
+@(test)
+test_enter_semantics :: proc(t: ^testing.T) {
+	s := test_state(300, 200)
+	s.tool = .Text
+	update(&s, []Event{Pointer_Button{pos = {20, 20}, pressed = true}})
+	update(&s, []Event{Key_Press{key = .Char, char = 'a', text = 'a'}})
+	update(&s, []Event{Key_Press{key = .Enter, shift = true}})
+	testing.expect(t, s.typed.active)
+	update(&s, []Event{Key_Press{key = .Char, char = 'b', text = 'b'}})
+	ts, _ := s.shapes[0].kind.(Text_Shape)
+	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "a\nb")
+	update(&s, []Event{Key_Press{key = .Enter}})
+	testing.expect(t, !s.typed.active)
+}

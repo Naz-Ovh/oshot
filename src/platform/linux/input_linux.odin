@@ -115,8 +115,12 @@ translate_key :: proc(
 	case xkb.KEY_BACKSPACE:
 		press.key = .Backspace
 	case:
-		r, _ := utf8.decode_rune_in_string(utf8_text)
-		if r == 0 || r > 0x10FFFF {
+		// Modifier and dead keys have no UTF-8 output; never emit a replacement rune.
+		if len(utf8_text) == 0 {
+			return false
+		}
+		r, size := utf8.decode_rune_in_string(utf8_text)
+		if size == 0 || r == 0 || r == utf8.RUNE_ERROR || r > 0x10FFFF {
 			return false
 		}
 		press.key = .Char
