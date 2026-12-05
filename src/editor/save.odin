@@ -38,10 +38,10 @@ save_png :: proc(
 			context.temp_allocator,
 		) or_return
 		full := filepath.join({dir, filename}, context.temp_allocator) or_return
-		if os.exists(full) {
-			continue
-		}
 		if write_err := write_atomic(full, png_bytes); write_err != nil {
+			if write_err == .Exist {
+				continue
+			}
 			return "", write_err
 		}
 		return strings.clone(full, allocator)
@@ -99,6 +99,7 @@ write_atomic :: proc(path: string, bytes: []byte) -> os.Error {
 	}
 	tmp, name_err := strings.clone(os.name(file), context.temp_allocator)
 	if name_err != nil {
+		_ = os.remove(os.name(file))
 		_ = os.close(file)
 		return name_err
 	}
@@ -121,9 +122,7 @@ write_atomic :: proc(path: string, bytes: []byte) -> os.Error {
 		_ = os.remove(tmp)
 		return close_err
 	}
-	rename_err := os.rename(tmp, path)
-	if rename_err != nil {
-		_ = os.remove(tmp)
-	}
-	return rename_err
+	link_err := os.link(tmp, path)
+	_ = os.remove(tmp)
+	return link_err
 }

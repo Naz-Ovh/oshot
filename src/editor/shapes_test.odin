@@ -63,3 +63,20 @@ test_topmost_hit :: proc(t: ^testing.T) {
 	testing.expect_value(t, topmost_hit(&s, {90, 90}), NO_SHAPE)
 	_ = first
 }
+
+@(test)
+test_arrow_head_and_marker_hit :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	s.style.width = 8
+	append(
+		&s.shapes,
+		Shape{kind = Arrow_Shape{a = {20, 80}, b = {140, 80}}, style = s.style, alive = true},
+	)
+	testing.expect(t, shape_hit(&s, Shape_Id(0), {112, 92}))
+	append(&s.points, Point{20, 140}, Point{140, 140})
+	append(
+		&s.shapes,
+		Shape{kind = Marker_Shape{first = 0, count = 2}, style = s.style, alive = true},
+	)
+	testing.expect(t, shape_hit(&s, Shape_Id(1), {80, 154}))
+}

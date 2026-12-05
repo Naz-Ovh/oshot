@@ -84,11 +84,11 @@ compute_cursor :: proc(s: ^State) -> Cursor {
 	if s.tool != .Select {
 		return .Crosshair
 	}
+	if topmost_hit(s, s.pointer) != NO_SHAPE {
+		return .Move
+	}
 	h := hit_test(s, s.pointer)
 	if h == .None {
-		if topmost_hit(s, s.pointer) != NO_SHAPE {
-			return .Move
-		}
 		return .Crosshair
 	}
 	return cursor_for(h)

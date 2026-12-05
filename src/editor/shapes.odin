@@ -273,19 +273,39 @@ shape_hit :: proc(s: ^State, id: Shape_Id, p: Point) -> bool {
 			threshold \
 		)
 	case Arrow_Shape:
-		return(
-			seg_dist(
-				p[0],
-				p[1],
-				{k.a[0] + shape.offset[0], k.a[1] + shape.offset[1]},
-				{k.b[0] + shape.offset[0], k.b[1] + shape.offset[1]},
-			) <=
-			threshold \
-		)
+		a := k.a + shape.offset
+		b := k.b + shape.offset
+		delta := b - a
+		length := math.sqrt(delta[0] * delta[0] + delta[1] * delta[1])
+		dir := Point{1, 0}
+		if length > 0 {dir = delta / length}
+		head := arrow_head_length(s, shape)
+		base := b - dir * head
+		perp := Point{-dir[1], dir[0]} * (head / 2)
+		c1, c2 := base + perp, base - perp
+		if seg_dist(p[0], p[1], a, base) <= threshold {return true}
+		vertices := [3]Point{b, c1, c2}
+		positive, negative := false, false
+		for i in 0 ..< 3 {
+			v, w := vertices[i], vertices[(i + 1) % 3]
+			cross := (w[0] - v[0]) * (p[1] - v[1]) - (w[1] - v[1]) * (p[0] - v[0])
+			positive = positive || cross > 0
+			negative = negative || cross < 0
+			if seg_dist(p[0], p[1], v, w) <= threshold {return true}
+		}
+		return !(positive && negative)
+
 	case Pen_Shape:
 		return polyline_hit(s, k.first, k.count, shape.offset, p, threshold)
 	case Marker_Shape:
-		return polyline_hit(s, k.first, k.count, shape.offset, p, threshold)
+		return polyline_hit(
+			s,
+			k.first,
+			k.count,
+			shape.offset,
+			p,
+			max(shape.style.width * 2, f32(s.hit_radius)),
+		)
 	case Text_Shape:
 		b := text_shape_bounds(s, k.run, {k.pos[0] + shape.offset[0], k.pos[1] + shape.offset[1]})
 		return point_in(b, p)

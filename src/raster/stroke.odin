@@ -134,7 +134,6 @@ mask_ellipse :: proc(m: Mask, center, radii: [2]f32, half_width: f32) -> Rect {
 	if rect_empty(bounds) {
 		return bounds
 	}
-	min_r := min(radii[0], radii[1])
 	for y in bounds.y ..< bounds.y + bounds.h {
 		py := f32(y) + 0.5 - center[1]
 		for x in bounds.x ..< bounds.x + bounds.w {
@@ -142,8 +141,14 @@ mask_ellipse :: proc(m: Mask, center, radii: [2]f32, half_width: f32) -> Rect {
 			nx := px / radii[0]
 			ny := py / radii[1]
 			norm := math.sqrt(nx * nx + ny * ny)
-			// Normalized-distance approximation: d = (|p/r| - 1) * min(rx, ry).
-			d := (norm - 1) * min_r
+			// Normalize the implicit ellipse distance by its local gradient.
+			gradient := math.sqrt(
+				(nx / radii[0]) * (nx / radii[0]) + (ny / radii[1]) * (ny / radii[1]),
+			)
+			d := -min(radii[0], radii[1])
+			if gradient > 0 {
+				d = (norm - 1) * norm / gradient
+			}
 			mask_put(m, x, y, edge_coverage(abs(d) - half_width))
 		}
 	}
