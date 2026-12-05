@@ -100,3 +100,15 @@ test_pointer_motion_coalesces_before_button :: proc(t: ^testing.T) {
 	testing.expect(t, ok)
 	testing.expect_value(t, motion.pos, editor.Point{3, 4})
 }
+
+@(test)
+test_full_batch_preserves_button_by_discarding_motion :: proc(t: ^testing.T) {
+	events: [MAX_EVENTS]editor.Event
+	count := 0
+	push_event(&events, &count, editor.Pointer_Move{pos = {3, 4}})
+	for _ in 1 ..< MAX_EVENTS {push_event(&events, &count, editor.Key_Press{key = .Left})}
+	push_event(&events, &count, editor.Pointer_Button{pos = {3, 4}, pressed = false})
+	testing.expect_value(t, count, MAX_EVENTS)
+	_, ok := events[MAX_EVENTS - 1].(editor.Pointer_Button)
+	testing.expect(t, ok)
+}

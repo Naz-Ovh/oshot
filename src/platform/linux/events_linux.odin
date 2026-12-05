@@ -256,6 +256,18 @@ push_event :: proc(events: ^[MAX_EVENTS]editor.Event, count: ^int, ev: editor.Ev
 			return
 		}
 	}
+	if count^ == MAX_EVENTS {
+		if _, is_move := ev.(editor.Pointer_Move); is_move {
+			return
+		}
+		for i in 0 ..< count^ {
+			if _, is_move := events[i].(editor.Pointer_Move); is_move {
+				copy(events[i:count^ - 1], events[i + 1:count^])
+				count^ -= 1
+				break
+			}
+		}
+	}
 	if count^ < MAX_EVENTS {
 		events[count^] = ev
 		count^ += 1

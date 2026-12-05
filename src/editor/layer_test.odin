@@ -51,3 +51,24 @@ test_partial_rebuild_preserves_marker_outside_clip :: proc(t: ^testing.T) {
 	testing.expect(t, before != 0)
 	testing.expect_value(t, s.layer.data[50 * 100 + 70], before)
 }
+
+@(test)
+test_partial_rebuild_preserves_shape_above_effect :: proc(t: ^testing.T) {
+	s := test_state(100, 100)
+	fill_image(&s, 0xFF20_4060)
+	s.tool = .Blur
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {10, 10}, pressed = true},
+			Pointer_Move{pos = {90, 90}},
+			Pointer_Button{pos = {90, 90}, pressed = false},
+		},
+	)
+	id := test_rect(&s, {20, 20}, {80, 80})
+	add_to_layer(&s, id)
+	before := s.layer.data[20 * 100 + 70]
+	rebuild_layer(&s, raster.Rect{15, 15, 20, 20})
+	testing.expect(t, before != 0xFF20_4060)
+	testing.expect_value(t, s.layer.data[20 * 100 + 70], before)
+}
