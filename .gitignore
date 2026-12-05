@@ -1,0 +1,28 @@
+# Build output (`just build` / `just release`)
+/build/
+
+# Binaries left by a bare `odin build src` (named after the package dir)
+*.exe
+*.bin
+
+# Compiler & debugger artifacts
+*.o
+*.obj
+*.ll
+*.bc
+*.pdb
+*.ilk
+*.dSYM/
+
+# Local secrets & machine state
+.env
+.env.*
+.claude/settings.local.json
+
+# Lefthook per-developer overrides
+lefthook-local.yml
+
+# OS & editor noise
+.DS_Store
+*.swp
+*~

@@ -1,0 +1,17 @@
+{
+  "name": "oshot-gnome-extension",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && rolldown --config"
+  },
+  "devDependencies": {
+    "@girs/gjs": "5.6.0",
+    "@girs/gnome-shell": "51.0.1",
+    "rolldown": "1.4.0",
+    "typescript": "7.0.2"
+  }
+}

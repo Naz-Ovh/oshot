@@ -1,0 +1,6 @@
+{
+  "uuid": "oshot@oshot",
+  "name": "Oshot",
+  "description": "Instant screen freeze and capture for the Oshot screenshot editor.",
+  "shell-version": ["51"]
+}

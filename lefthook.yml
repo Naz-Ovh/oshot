@@ -1,0 +1,12 @@
+# Git hooks — install once per clone with `lefthook install`.
+
+pre-commit:
+  # Run jobs in order and stop at the first failure.
+  piped: true
+  jobs:
+    # Strict vet gate (flags live in the justfile).
+    - name: odin-check
+      run: just check
+
+    - name: odin-test
+      run: just test
