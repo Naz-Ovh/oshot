@@ -19,21 +19,22 @@ Output :: struct {
 
 // Display is one Wayland connection and the globals the editor uses.
 Display :: struct {
-	conn:           wayland.Connection,
-	registry:       u32,
-	compositor:     u32,
-	shm:            u32,
-	wm_base:        u32,
-	seat:           u32,
-	viewporter:     u32,
-	output_manager: u32,
-	cursor_manager: u32,
-	outputs:        [MAX_OUTPUTS]Output,
-	output_count:   int,
-	pointer:        u32,
-	keyboard:       u32,
-	cursor_device:  u32,
-	seat_version:   u32,
+	conn:            wayland.Connection,
+	registry:        u32,
+	compositor:      u32,
+	shm:             u32,
+	wm_base:         u32,
+	seat:            u32,
+	viewporter:      u32,
+	output_manager:  u32,
+	cursor_manager:  u32,
+	data_device_mgr: u32,
+	outputs:         [MAX_OUTPUTS]Output,
+	output_count:    int,
+	pointer:         u32,
+	keyboard:        u32,
+	cursor_device:   u32,
+	seat_version:    u32,
 }
 
 // Display_Error names display start-up failures.
@@ -240,6 +241,16 @@ bind_global :: proc(d: ^Display, g: wayland.Global) -> Error {
 	case ZXDG_OUTPUT_MANAGER_V1_INTERFACE:
 		if d.output_manager == 0 {
 			d.output_manager = wayland.bind(
+				&d.conn,
+				d.registry,
+				g.name,
+				g.interface,
+				min(3, g.version),
+			) or_return
+		}
+	case WL_DATA_DEVICE_MANAGER_INTERFACE:
+		if d.data_device_mgr == 0 {
+			d.data_device_mgr = wayland.bind(
 				&d.conn,
 				d.registry,
 				g.name,

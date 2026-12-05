@@ -7,7 +7,6 @@ import "wayland"
 // Screen is one fullscreen window on one monitor, with two shared-memory buffers.
 Screen :: struct {
 	monitor:        Monitor, // from the capture header, with its slice
-	capture:        raster.Pixels, // the whole capture, copied into buffer 0 on show
 	output:         int, // index into Display.outputs
 	surface:        u32,
 	xdg_surface:    u32,
@@ -19,6 +18,7 @@ Screen :: struct {
 	pool:           u32,
 	buffers:        [2]u32,
 	busy:           [2]bool,
+	pending:        [2]raster.Rect, // capture pixels each buffer still needs
 	memfd:          linux.Fd,
 	memfd_open:     bool,
 	mapping:        rawptr,
@@ -101,42 +101,17 @@ screen_open :: proc(d: ^Display, s: ^Screen) -> (err: Error) {
 	return wayland.flush(&d.conn)
 }
 
-// Acknowledges a configure and presents the first frame once.
+// Acknowledges a configure and, on the first one, queues the whole slice for drawing.
 @(require_results)
 screen_configure :: proc(d: ^Display, s: ^Screen, serial: u32) -> Error {
 	request_uint(d, s.xdg_surface, XDG_SURFACE_REQUEST_ACK_CONFIGURE, serial) or_return
 	s.configured = true
 	if !s.shown {
-		screen_present(d, s) or_return
+		full := raster.Rect{0, 0, s.monitor.slice.w, s.monitor.slice.h}
+		s.pending[0] = full
+		s.pending[1] = full
 	}
-	return wayland.flush(&d.conn)
-}
-
-// Copies the monitor's slice into buffer 0, sets the destination and commits.
-@(private, require_results)
-screen_present :: proc(d: ^Display, s: ^Screen) -> Error {
-	slice := s.monitor.slice
-	raster.copy_rect(s.buffer_pixels[0], 0, 0, s.capture, slice)
-	request_pair(
-		d,
-		s.viewport,
-		WP_VIEWPORT_REQUEST_SET_DESTINATION,
-		s.monitor.w,
-		s.monitor.h,
-	) or_return
-
-	m: wayland.Message
-	wayland.message_begin(&m, s.surface, WL_SURFACE_REQUEST_ATTACH)
-	wayland.put_object(&m, s.buffers[0])
-	wayland.put_int(&m, 0)
-	wayland.put_int(&m, 0)
-	wayland.send(&d.conn, &m) or_return
-	request_quad(d, s.surface, WL_SURFACE_REQUEST_DAMAGE_BUFFER, 0, 0, slice.w, slice.h) or_return
-
-	s.frame_callback = create_child(d, s.surface, WL_SURFACE_REQUEST_FRAME, 0) or_return
-	s.busy[0] = true
-	s.shown = true
-	return request_empty(d, s.surface, WL_SURFACE_REQUEST_COMMIT)
+	return nil
 }
 
 // Clears the busy flag when the compositor releases a buffer.

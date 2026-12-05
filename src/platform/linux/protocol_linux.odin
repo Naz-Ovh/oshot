@@ -70,6 +70,10 @@ WL_KEYBOARD_REQUEST_RELEASE :: 0
 WL_KEYBOARD_EVENT_KEYMAP :: 0
 // wl_keyboard event opcode.
 WL_KEYBOARD_EVENT_KEY :: 3
+// wl_keyboard event opcode.
+WL_KEYBOARD_EVENT_MODIFIERS :: 4
+// wl_keyboard event opcode.
+WL_KEYBOARD_EVENT_REPEAT_INFO :: 5
 // Wayland interface name.
 WL_OUTPUT_INTERFACE :: "wl_output"
 // wl_output request opcode.
@@ -171,3 +175,47 @@ INPUT_STATE_PRESSED :: 1
 CURSOR_SHAPE_CROSSHAIR :: 8
 // Linux evdev code for Escape; wl_keyboard.key sends evdev codes.
 KEY_ESC :: 1
+
+// Wayland interface name.
+WL_DATA_DEVICE_MANAGER_INTERFACE :: "wl_data_device_manager"
+// wl_data_device_manager request opcode.
+WL_DATA_DEVICE_MANAGER_REQUEST_CREATE_DATA_SOURCE :: 0
+// wl_data_device_manager request opcode.
+WL_DATA_DEVICE_MANAGER_REQUEST_GET_DATA_DEVICE :: 1
+// Wayland interface name.
+WL_DATA_DEVICE_INTERFACE :: "wl_data_device"
+// wl_data_device request opcode.
+WL_DATA_DEVICE_REQUEST_SET_SELECTION :: 1
+// wl_data_device event opcode.
+WL_DATA_DEVICE_EVENT_DATA_OFFER :: 0
+// Wayland interface name.
+WL_DATA_SOURCE_INTERFACE :: "wl_data_source"
+// wl_data_source request opcode.
+WL_DATA_SOURCE_REQUEST_OFFER :: 0
+// wl_data_source request opcode.
+WL_DATA_SOURCE_REQUEST_DESTROY :: 1
+// wl_data_source event opcode.
+WL_DATA_SOURCE_EVENT_SEND :: 1
+// wl_data_source event opcode.
+WL_DATA_SOURCE_EVENT_CANCELLED :: 2
+// Wayland interface name.
+WL_DATA_OFFER_INTERFACE :: "wl_data_offer"
+// wl_data_offer request opcode.
+WL_DATA_OFFER_REQUEST_DESTROY :: 2
+
+// wl_pointer event opcode.
+WL_POINTER_EVENT_LEAVE :: 1
+// wl_pointer event opcode.
+WL_POINTER_EVENT_MOTION :: 2
+// wl_pointer event opcode.
+WL_POINTER_EVENT_BUTTON :: 3
+// Linux left mouse button evdev code.
+BTN_LEFT :: 0x110
+
+// Cursor shape protocol values.
+CURSOR_SHAPE_DEFAULT :: 1
+CURSOR_SHAPE_MOVE :: 13
+CURSOR_SHAPE_EW_RESIZE :: 26
+CURSOR_SHAPE_NS_RESIZE :: 27
+CURSOR_SHAPE_NESW_RESIZE :: 28
+CURSOR_SHAPE_NWSE_RESIZE :: 29

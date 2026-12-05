@@ -1,0 +1,38 @@
+# Editor
+
+Press the hotkey to freeze the screen and open the editor over it. The frozen
+screen is the capture; you select what you want and copy or save it.
+
+## Selecting
+
+- Drag anywhere to draw a selection. It works in any direction.
+- Drag inside the selection to move it.
+- Drag one of the eight handles to resize it; the corner and edge cursors change
+  to show which way each handle resizes.
+- The selection stops at the edges of the screen.
+
+## Keys
+
+| Key | Action |
+| --- | --- |
+| `Enter` | copy the selection to the clipboard and close |
+| `Ctrl+S` | save the selection as a PNG and close |
+| `Esc` | cancel and close |
+| arrows | move the selection by 1 pixel |
+| `Shift` + arrows | move the selection by 10 pixels |
+
+With no selection, `Enter` and `Ctrl+S` use the whole screen under the pointer.
+
+## Copying
+
+`Enter` puts the selection on the clipboard as `image/png`. The editor windows
+close, but the `oshot` process stays in the background to serve the clipboard.
+The copied image stays available until another application copies something
+else; then `oshot` exits.
+
+## Saving
+
+`Ctrl+S` writes the selection into the save folder. The default folder is
+`~/Pictures/Screenshots`; set `save_dir` in the settings file to use another
+folder. Files are named `Screenshot_YYYY-MM-DD_HH-MM-SS.png` in local time; a
+second image saved in the same second gets `_2`, then `_3`.

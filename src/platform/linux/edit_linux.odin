@@ -1,5 +1,7 @@
 package platform_linux
 
+import "../../editor"
+import "../../raster"
 import "core:fmt"
 import vmem "core:mem/virtual"
 import "core:sys/linux"
@@ -10,6 +12,8 @@ import "wayland"
 TAG_DISPLAY :: 0
 // Epoll tag for signal events.
 TAG_SIGNAL :: 1
+// Epoll tag for the key-repeat timer.
+TAG_REPEAT :: 2
 
 // Runs the editor on a capture read from stdin; returns the process exit code.
 @(require_results)
@@ -53,9 +57,14 @@ edit :: proc() -> int {
 		fmt.eprintln("oshot: edit: out of memory")
 		return 4
 	}
+	slices, slices_err := make([]raster.Rect, header.monitor_count, allocator)
+	if slices_err != nil {
+		fmt.eprintln("oshot: edit: out of memory")
+		return 4
+	}
 	for i in 0 ..< header.monitor_count {
 		screens[i].monitor = header.monitors[i]
-		screens[i].capture = image
+		slices[i] = header.monitors[i].slice
 		if screen_err := screen_open(&display, &screens[i]); screen_err != nil {
 			fmt.eprintf("oshot: edit: %v\n", screen_err)
 			return 4
@@ -67,39 +76,50 @@ edit :: proc() -> int {
 		}
 	}
 
+	state: editor.State
+	editor.init(&state, image, slices, header.scale)
+
+	inp: Input
+	if inp_err := input_init(&inp); inp_err != nil {
+		fmt.eprintf("oshot: edit: input: %v\n", inp_err)
+		return 4
+	}
+	defer input_destroy(&inp)
+
 	epfd, epoll_err := linux.epoll_create1({.FDCLOEXEC})
 	if epoll_err != nil {
 		fmt.eprintf("oshot: edit: epoll: %v\n", epoll_err)
 		return 4
 	}
 	defer _ = linux.close(epfd)
-	ready := linux.EPoll_Event {
-		events = {.IN},
-		data = {u64 = TAG_DISPLAY},
-	}
-	if ctl_err := linux.epoll_ctl(epfd, .ADD, display.conn.fd, &ready); ctl_err != nil {
-		fmt.eprintf("oshot: edit: epoll: %v\n", ctl_err)
+	if add_err := add_epoll(epfd, display.conn.fd, TAG_DISPLAY); add_err != nil {
+		fmt.eprintf("oshot: edit: epoll: %v\n", add_err)
 		return 4
 	}
-	ready = linux.EPoll_Event {
-		events = {.IN},
-		data = {u64 = TAG_SIGNAL},
+	if add_err := add_epoll(epfd, signal_fd, TAG_SIGNAL); add_err != nil {
+		fmt.eprintf("oshot: edit: epoll: %v\n", add_err)
+		return 4
 	}
-	if ctl_err := linux.epoll_ctl(epfd, .ADD, signal_fd, &ready); ctl_err != nil {
-		fmt.eprintf("oshot: edit: epoll: %v\n", ctl_err)
+	if add_err := add_epoll(epfd, inp.repeat_timer, TAG_REPEAT); add_err != nil {
+		fmt.eprintf("oshot: edit: epoll: %v\n", add_err)
 		return 4
 	}
 
+	clipboard: Clipboard
+	clipboard_attach(&clipboard, epfd)
+
 	shown_reported := false
+	cursor_shown := state.cursor
 	exit_code := 0
-	events: [8]linux.EPoll_Event
+	events: [MAX_EVENTS]editor.Event
+	ready: [8]linux.EPoll_Event
 	loop: for {
 		if flush_err := wayland.flush(&display.conn); flush_err != nil {
 			fmt.eprintf("oshot: edit: %v\n", flush_err)
 			exit_code = 5
 			break loop
 		}
-		n, wait_err := linux.epoll_wait(epfd, raw_data(events[:]), i32(len(events)), -1)
+		n, wait_err := linux.epoll_wait(epfd, raw_data(ready[:]), i32(len(ready)), -1)
 		if wait_err == .EINTR {
 			continue
 		}
@@ -108,59 +128,148 @@ edit :: proc() -> int {
 			exit_code = 4
 			break loop
 		}
+
+		count := 0
+		finish := editor.Finish.None
+		stop := false
 		for i in 0 ..< int(n) {
-			tag := events[i].data.u64
+			tag := ready[i].data.u64
 			if tag == TAG_SIGNAL {
 				buf: [SIGNALFD_SIGINFO_SIZE]u8
 				_, _ = linux.read(signal_fd, buf[:])
-				break loop
+				stop = true
+				break
+			}
+			if tag == TAG_REPEAT {
+				input_read_repeat(&inp, &events, &count)
+				continue
+			}
+			if clipboard_outgoing(&clipboard, tag) {
+				continue
 			}
 			_, read_err := wayland.read_events(&display.conn)
 			if read_err != nil {
-				fmt.eprintf("oshot: edit: %v\n", read_err)
+				print_event_error(&display, read_err)
 				exit_code = 5
-				break loop
+				stop = true
+				break
 			}
-			stop := false
-			for {
-				ev, ok, event_err := wayland.next_event(&display.conn)
-				if event_err != nil {
-					if we, is_wayland := event_err.(wayland.Wayland_Error);
-					   is_wayland && we == .Protocol_Error {
-						fmt.eprintf("oshot: edit: %s\n", wayland.error_message(&display.conn))
-					} else {
-						fmt.eprintf("oshot: edit: %v\n", event_err)
-					}
-					exit_code = 5
-					stop = true
-					break
-				}
-				if !ok {
-					break
-				}
-				handled_stop, handle_err := handle_event(&display, screens, &ev)
-				if handle_err != nil {
-					fmt.eprintf("oshot: edit: %v\n", handle_err)
-					exit_code = 5
-					stop = true
-					break
-				}
-				if handled_stop {
-					stop = true
-					break
+			stopped, handle_err := drain_events(
+				&display,
+				screens,
+				&state,
+				&inp,
+				&clipboard,
+				&events,
+				&count,
+			)
+			if handle_err != nil {
+				print_event_error(&display, handle_err)
+				exit_code = 5
+				stop = true
+				break
+			}
+			if stopped {
+				stop = true
+				break
+			}
+		}
+		if stop {
+			break loop
+		}
+
+		if count > 0 {
+			result := editor.update(&state, events[:count])
+			if !raster.rect_empty(result.dirty) {
+				queue_damage(screens, result.dirty)
+			}
+			if result.cursor != cursor_shown {
+				cursor_shown = result.cursor
+				if cursor_err := set_cursor_shape(&display, &inp, result.cursor);
+				   cursor_err != nil {
+					fmt.eprintf("oshot: edit: %v\n", cursor_err)
 				}
 			}
-			if stop {
-				break loop
-			}
+			finish = result.finish
+		}
+
+		if present_err := present(&display, &state, screens); present_err != nil {
+			fmt.eprintf("oshot: edit: %v\n", present_err)
+			exit_code = 5
+			break loop
 		}
 		if !shown_reported && all_shown(screens) {
 			shown_reported = true
 			ms := time.duration_milliseconds(time.tick_since(started))
 			fmt.eprintf("oshot: edit: shown in %.1f ms\n", ms)
 		}
+		if clipboard.cancelled {
+			break loop
+		}
+
+		switch finish {
+		case .None:
+		case .Cancel:
+			break loop
+		case .Copy:
+			exit_code = finish_copy(&display, &state, &inp, &clipboard, screens, epfd)
+			break loop
+		case .Save:
+			finish_save(&state)
+		}
 	}
 	return exit_code
+}
+
+// Drains all pending Wayland events into editor events; stopped is true on close or error.
+@(private, require_results)
+drain_events :: proc(
+	d: ^Display,
+	screens: []Screen,
+	state: ^editor.State,
+	inp: ^Input,
+	clipboard: ^Clipboard,
+	events: ^[MAX_EVENTS]editor.Event,
+	count: ^int,
+) -> (
+	stopped: bool,
+	err: Error,
+) {
+	for {
+		ev, ok, event_err := wayland.next_event(&d.conn)
+		if event_err != nil {
+			return true, event_err
+		}
+		if !ok {
+			return false, nil
+		}
+		handled, clip_err := clipboard_event(clipboard, d, &ev)
+		if clip_err != nil {
+			return true, clip_err
+		}
+		if handled {
+			continue
+		}
+		stop, ev_err := handle_event(d, screens, state, inp, &ev, events, count)
+		if ev_err != nil {
+			return true, ev_err
+		}
+		if stop {
+			return true, nil
+		}
+	}
+}
+
+// Prints an event-loop error, with the shell's message for protocol errors.
+@(private)
+print_event_error :: proc(d: ^Display, err: Error) {
+	if we, is_wayland := err.(wayland.Error); is_wayland {
+		if w_err, is_w := we.(wayland.Wayland_Error); is_w && w_err == .Protocol_Error {
+			fmt.eprintf("oshot: edit: %s\n", wayland.error_message(&d.conn))
+			return
+		}
+	}
+	fmt.eprintf("oshot: edit: %v\n", err)
 }
 
 // Handles one Wayland event; stop is true when the editor should exit.
@@ -168,7 +277,11 @@ edit :: proc() -> int {
 handle_event :: proc(
 	d: ^Display,
 	screens: []Screen,
+	state: ^editor.State,
+	inp: ^Input,
 	ev: ^wayland.Event,
+	events: ^[MAX_EVENTS]editor.Event,
+	count: ^int,
 ) -> (
 	stop: bool,
 	err: Error,
@@ -184,38 +297,10 @@ handle_event :: proc(
 		return false, nil
 	}
 	if d.keyboard != 0 && ev.object == d.keyboard {
-		switch ev.opcode {
-		case WL_KEYBOARD_EVENT_KEYMAP:
-			_ = read_uint(ev) or_return
-			_ = read_uint(ev) or_return
-			fd, fd_err := wayland.take_fd(&d.conn)
-			if fd_err != nil {
-				return false, fd_err
-			}
-			_ = linux.close(fd)
-			return false, nil
-		case WL_KEYBOARD_EVENT_KEY:
-			_ = read_uint(ev) or_return
-			_ = read_uint(ev) or_return
-			key := read_uint(ev) or_return
-			state := read_uint(ev) or_return
-			if key == KEY_ESC && state == INPUT_STATE_PRESSED {
-				return true, nil
-			}
-			return false, nil
-		case:
-			return false, nil
-		}
+		return keyboard_event(d, inp, ev, events, count)
 	}
-	if d.pointer != 0 && ev.object == d.pointer && ev.opcode == WL_POINTER_EVENT_ENTER {
-		serial := read_uint(ev) or_return
-		_ = read_uint(ev) or_return
-		_ = read_int(ev) or_return
-		_ = read_int(ev) or_return
-		if d.cursor_device != 0 {
-			set_crosshair(d, serial) or_return
-		}
-		return false, nil
+	if d.pointer != 0 && ev.object == d.pointer {
+		return pointer_event(d, screens, state, inp, ev, events, count)
 	}
 	for i in 0 ..< len(screens) {
 		s := &screens[i]
@@ -245,6 +330,153 @@ handle_event :: proc(
 	return false, nil
 }
 
+// Handles keyboard events: keymap, modifiers, keys and repeat info.
+@(private, require_results)
+keyboard_event :: proc(
+	d: ^Display,
+	inp: ^Input,
+	ev: ^wayland.Event,
+	events: ^[MAX_EVENTS]editor.Event,
+	count: ^int,
+) -> (
+	stop: bool,
+	err: Error,
+) {
+	switch ev.opcode {
+	case WL_KEYBOARD_EVENT_KEYMAP:
+		_ = read_uint(ev) or_return
+		size := read_uint(ev) or_return
+		fd, fd_err := wayland.take_fd(&d.conn)
+		if fd_err != nil {
+			return false, fd_err
+		}
+		input_keymap(inp, fd, size) or_return
+		return false, nil
+	case WL_KEYBOARD_EVENT_MODIFIERS:
+		_ = read_uint(ev) or_return
+		depressed := read_uint(ev) or_return
+		latched := read_uint(ev) or_return
+		locked := read_uint(ev) or_return
+		group := read_uint(ev) or_return
+		input_modifiers(inp, depressed, latched, locked, group)
+		return false, nil
+	case WL_KEYBOARD_EVENT_KEY:
+		serial := read_uint(ev) or_return
+		_ = read_uint(ev) or_return
+		key := read_uint(ev) or_return
+		pstate := read_uint(ev) or_return
+		if pstate != INPUT_STATE_PRESSED {
+			if inp.repeating && inp.repeat_key == key {
+				input_set_repeat(inp, false)
+			}
+			return false, nil
+		}
+		inp.last_serial = serial
+		if translate_key(inp, key, events, count) {
+			inp.repeat_key = key
+			input_set_repeat(inp, true)
+		}
+		return false, nil
+	case WL_KEYBOARD_EVENT_REPEAT_INFO:
+		rate := read_int(ev) or_return
+		delay := read_int(ev) or_return
+		input_repeat_info(inp, rate, delay)
+		return false, nil
+	case:
+		return false, nil
+	}
+}
+
+// Handles pointer enter/leave/motion/button, converting to editor events.
+@(private, require_results)
+pointer_event :: proc(
+	d: ^Display,
+	screens: []Screen,
+	state: ^editor.State,
+	inp: ^Input,
+	ev: ^wayland.Event,
+	events: ^[MAX_EVENTS]editor.Event,
+	count: ^int,
+) -> (
+	stop: bool,
+	err: Error,
+) {
+	switch ev.opcode {
+	case WL_POINTER_EVENT_ENTER:
+		serial := read_uint(ev) or_return
+		surface := read_uint(ev) or_return
+		x := read_int(ev) or_return
+		y := read_int(ev) or_return
+		inp.last_serial = serial
+		inp.pointer_surface = surface_index(screens, surface)
+		pointer_move(screens, inp, f32(x) / 256.0, f32(y) / 256.0, events, count)
+		set_cursor_shape(d, inp, state.cursor) or_return
+		return false, nil
+	case WL_POINTER_EVENT_LEAVE:
+		_ = read_uint(ev) or_return
+		_ = read_uint(ev) or_return
+		inp.pointer_surface = -1
+		return false, nil
+	case WL_POINTER_EVENT_MOTION:
+		_ = read_uint(ev) or_return
+		x := read_int(ev) or_return
+		y := read_int(ev) or_return
+		pointer_move(screens, inp, f32(x) / 256.0, f32(y) / 256.0, events, count)
+		return false, nil
+	case WL_POINTER_EVENT_BUTTON:
+		serial := read_uint(ev) or_return
+		_ = read_uint(ev) or_return
+		button := read_uint(ev) or_return
+		pstate := read_uint(ev) or_return
+		if button != BTN_LEFT {
+			return false, nil
+		}
+		inp.last_serial = serial
+		pressed := pstate == INPUT_STATE_PRESSED
+		push_event(events, count, editor.Pointer_Button{pos = state.pointer, pressed = pressed})
+		return false, nil
+	case:
+		return false, nil
+	}
+}
+
+// Converts an enter/motion into an editor Pointer_Move using the tracked screen.
+@(private)
+pointer_move :: proc(
+	screens: []Screen,
+	inp: ^Input,
+	local_x, local_y: f32,
+	events: ^[MAX_EVENTS]editor.Event,
+	count: ^int,
+) {
+	if inp.pointer_surface < 0 {
+		return
+	}
+	m := screens[inp.pointer_surface].monitor
+	p := editor.surface_to_image(m.slice, m.w, m.h, local_x, local_y)
+	push_event(events, count, editor.Pointer_Move{pos = p})
+}
+
+// Appends one editor event when there is room.
+@(private)
+push_event :: proc(events: ^[MAX_EVENTS]editor.Event, count: ^int, ev: editor.Event) {
+	if count^ < MAX_EVENTS {
+		events[count^] = ev
+		count^ += 1
+	}
+}
+
+// Returns the index of the screen whose surface matches, or -1.
+@(private)
+surface_index :: proc(screens: []Screen, surface: u32) -> int {
+	for i in 0 ..< len(screens) {
+		if screens[i].surface == surface {
+			return i
+		}
+	}
+	return -1
+}
+
 // Creates the pointer and keyboard objects the seat advertises.
 @(private, require_results)
 update_seat :: proc(d: ^Display, caps: u32) -> Error {
@@ -265,25 +497,14 @@ update_seat :: proc(d: ^Display, caps: u32) -> Error {
 	return nil
 }
 
-// Sets the crosshair cursor for the pointer that entered a window.
+// Adds a descriptor to the epoll set.
 @(private, require_results)
-set_crosshair :: proc(d: ^Display, serial: u32) -> Error {
-	m: wayland.Message
-	wayland.message_begin(&m, d.cursor_device, WP_CURSOR_SHAPE_DEVICE_V1_REQUEST_SET_SHAPE)
-	wayland.put_uint(&m, serial)
-	wayland.put_uint(&m, CURSOR_SHAPE_CROSSHAIR)
-	return wayland.send(&d.conn, &m)
-}
-
-// Reports whether every screen has presented its first frame.
-@(private)
-all_shown :: proc(screens: []Screen) -> bool {
-	for s in screens {
-		if !s.shown {
-			return false
-		}
+add_epoll :: proc(epfd: linux.Fd, fd: linux.Fd, tag: u64) -> Error {
+	ev := linux.EPoll_Event {
+		events = {.IN},
+		data = {u64 = tag},
 	}
-	return true
+	return linux.epoll_ctl(epfd, .ADD, fd, &ev)
 }
 
 // Adds a signal number to a signal mask.

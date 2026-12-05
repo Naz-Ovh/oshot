@@ -7,6 +7,7 @@ import "core:os"
 import "core:strings"
 import "core:sys/linux"
 import "wayland"
+import "xkb"
 
 GNOME_METADATA :: #load("../../../build/gnome-extension/metadata.json", string)
 GNOME_EXTENSION :: #load("../../../build/gnome-extension/extension.js", string)
@@ -36,6 +37,7 @@ Error :: union #shared_nil {
 	Screen_Error,
 	settings.Error,
 	wayland.Error,
+	xkb.Error,
 	linux.Errno,
 	os.Error,
 	runtime.Allocator_Error,
