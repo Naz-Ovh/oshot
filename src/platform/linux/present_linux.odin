@@ -20,6 +20,7 @@ queue_damage :: proc(screens: []Screen, dirty: raster.Rect) {
 		local := raster.Rect{overlap.x - slice.x, overlap.y - slice.y, overlap.w, overlap.h}
 		s.pending[0] = raster.rect_union(s.pending[0], local)
 		s.pending[1] = raster.rect_union(s.pending[1], local)
+		s.needs_present = true
 	}
 }
 
@@ -28,7 +29,7 @@ queue_damage :: proc(screens: []Screen, dirty: raster.Rect) {
 present :: proc(d: ^Display, s: ^editor.State, screens: []Screen) -> Error {
 	for i in 0 ..< len(screens) {
 		screen := &screens[i]
-		if !screen.configured || screen.frame_callback != 0 {
+		if !screen.configured || !screen.needs_present || screen.frame_callback != 0 {
 			continue
 		}
 		slot := -1
@@ -82,6 +83,7 @@ present_screen :: proc(d: ^Display, s: ^editor.State, screen: ^Screen, slot: int
 	screen.frame_callback = create_child(d, screen.surface, WL_SURFACE_REQUEST_FRAME, 0) or_return
 	screen.busy[slot] = true
 	screen.pending[slot] = {}
+	screen.needs_present = false
 	screen.shown = true
 	return request_empty(d, screen.surface, WL_SURFACE_REQUEST_COMMIT)
 }

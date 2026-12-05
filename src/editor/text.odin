@@ -409,6 +409,14 @@ text_ready_dirty :: proc(s: ^State, ready: Text_Ready) -> raster.Rect {
 	if s.typed.active && s.typed.caret_run == ready.run && s.typed.shape != NO_SHAPE {
 		dirty = raster.rect_union(dirty, grow_ui(s, shape_bounds(s, s.typed.shape)))
 	}
+	if s.symbol_picker.open {
+		for id in s.symbol_picker.runs {
+			if id == ready.run {
+				dirty = raster.rect_union(dirty, grow_ui(s, symbol_panel_rect(s)))
+				break
+			}
+		}
+	}
 	if s.size_label == ready.run {
 		dirty = raster.rect_union(dirty, grow_ui(s, size_label_rect(s)))
 	}

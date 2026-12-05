@@ -26,12 +26,12 @@ Shaped_Glyph :: struct {
 // shape appends shaped runs after replacing ASCII controls with spaces.
 @(private, require_results)
 shape :: proc(e: ^Engine, text: string) -> (out: [dynamic]Shaped_Glyph, err: Error) {
-	out = make([dynamic]Shaped_Glyph, e.allocator)
+	out = make([dynamic]Shaped_Glyph, context.temp_allocator)
 	if len(text) == 0 {
 		return
 	}
-	line := make([]u8, len(text), e.allocator) or_return
-	defer delete(line, e.allocator)
+	line := make([]u8, len(text), context.temp_allocator) or_return
+	defer delete(line, context.temp_allocator)
 	copy(line, transmute([]u8)text)
 	for &b in line {
 		if b < 0x20 || b == 0x7f {
@@ -141,8 +141,8 @@ rasterize :: proc(e: ^Engine, key: Glyph_Key) -> (g: Glyph, err: Error) {
 			}
 		} else if bitmap.pixel_mode == FT_PIXEL_MODE_BGRA {
 			g.color = true
-			src := make([]u32, int(g.w) * int(g.h), e.allocator) or_return
-			defer delete(src, e.allocator)
+			src := make([]u32, int(g.w) * int(g.h), context.temp_allocator) or_return
+			defer delete(src, context.temp_allocator)
 			for y in 0 ..< int(g.h) {
 				row := y
 				if bitmap.pitch < 0 {
@@ -160,8 +160,8 @@ rasterize :: proc(e: ^Engine, key: Glyph_Key) -> (g: Glyph, err: Error) {
 			w, h :=
 				max(1, i32(i64(g.w) * i64(e.px) / i64(font.strike_px))),
 				max(1, i32(i64(g.h) * i64(e.px) / i64(font.strike_px)))
-			dst := make([]u32, int(w) * int(h), e.allocator) or_return
-			defer delete(dst, e.allocator)
+			dst := make([]u32, int(w) * int(h), context.temp_allocator) or_return
+			defer delete(dst, context.temp_allocator)
 			scale_argb(dst, w, h, src, g.w, g.h, g.w)
 			g.w, g.h = w, h
 			g.left = i32(i64(g.left) * i64(e.px) / i64(font.strike_px))

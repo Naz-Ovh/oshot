@@ -18,6 +18,7 @@ Screen :: struct {
 	pool:           u32,
 	buffers:        [2]u32,
 	busy:           [2]bool,
+	needs_present:  bool,
 	pending:        [2]raster.Rect, // capture pixels each buffer still needs
 	memfd:          linux.Fd,
 	memfd_open:     bool,
@@ -110,6 +111,7 @@ screen_configure :: proc(d: ^Display, s: ^Screen, serial: u32) -> Error {
 		full := raster.Rect{0, 0, s.monitor.slice.w, s.monitor.slice.h}
 		s.pending[0] = full
 		s.pending[1] = full
+		s.needs_present = true
 	}
 	return nil
 }

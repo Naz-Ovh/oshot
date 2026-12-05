@@ -165,8 +165,19 @@ move_selection :: proc(s: ^State, dx, dy: i32) -> raster.Rect {
 		return {}
 	}
 	old := s.selection
+	old_ui := raster.rect_union(
+		toolbar_rect(s),
+		raster.rect_union(size_label_rect(s), symbol_panel_rect(s)),
+	)
 	s.selection = clamp_rect(s, raster.Rect{old.x + dx, old.y + dy, old.w, old.h})
-	return dirty_change(s, old, s.selection)
+	new_ui := raster.rect_union(
+		toolbar_rect(s),
+		raster.rect_union(size_label_rect(s), symbol_panel_rect(s)),
+	)
+	return raster.rect_union(
+		dirty_change(s, old, s.selection),
+		grow_ui(s, raster.rect_union(old_ui, new_ui)),
+	)
 }
 
 // Returns the rect an action uses: the selection, or the screen under the pointer.

@@ -98,3 +98,12 @@ test_shape_drag_release_undo_redo :: proc(t: ^testing.T) {
 	redo(&s)
 	testing.expect_value(t, s.shapes[0].offset, Point{18, 12})
 }
+
+@(test)
+test_pointer_motion_without_changes_is_clean :: proc(t: ^testing.T) {
+	s := test_state(400, 300)
+	s.selection = raster.Rect{40, 40, 100, 100}
+	update_size_label(&s, new(raster.Rect, context.temp_allocator))
+	result := update(&s, []Event{Pointer_Move{pos = {250, 250}}})
+	testing.expect(t, raster.rect_empty(result.dirty))
+}

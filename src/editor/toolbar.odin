@@ -162,8 +162,8 @@ press_button :: proc(s: ^State, button: Button) -> (dirty: raster.Rect, finish: 
 	     .Tool_Blur,
 	     .Tool_Pixelate:
 		tool := Tool(int(button) - int(Button.Tool_Select))
-		set_tool(s, tool)
-		return invalidate, .None
+		d := set_tool(s, tool)
+		return raster.rect_union(invalidate, d), .None
 	case .Symbols:
 		return raster.rect_union(invalidate, toggle_symbols(s)), .None
 	case .Color_0, .Color_1, .Color_2, .Color_3, .Color_4, .Color_5, .Color_6, .Color_7:

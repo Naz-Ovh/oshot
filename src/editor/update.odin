@@ -5,6 +5,8 @@ import "core:math"
 
 // Applies a batch of events and reports what changed.
 update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
+	old_selection := s.selection
+	old_label := size_label_rect(s)
 	finished := false
 	for ev in events {
 		if finished {
@@ -39,7 +41,10 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	}
 	result.cursor = compute_cursor(s)
 	s.cursor = result.cursor
-	update_size_label(s, &result.dirty)
+	if old_selection != s.selection {
+		result.dirty = raster.rect_union(result.dirty, grow_ui(s, old_label))
+		update_size_label(s, &result.dirty)
+	}
 	result.text_requests = collect_requests(s)
 	return
 }

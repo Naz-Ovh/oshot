@@ -130,21 +130,7 @@ start_shape :: proc(s: ^State, p: Point) {
 // Updates the live shape to the pointer, constraining with shift when requested.
 @(private)
 live_bounds :: proc(s: ^State) -> raster.Rect {
-	k := s.drawing
-	if k.kind == .Pen || k.kind == .Marker {
-		return points_bounds_of(s, k.first, k.count)
-	}
-	pad := s.style.width / 2 + 1
-	x0 := min(k.a[0], k.b[0]) - pad
-	y0 := min(k.a[1], k.b[1]) - pad
-	x1 := max(k.a[0], k.b[0]) + pad
-	y1 := max(k.a[1], k.b[1]) + pad
-	return raster.Rect {
-		i32(math.floor(x0)),
-		i32(math.floor(y0)),
-		i32(math.ceil(x1)) - i32(math.floor(x0)),
-		i32(math.ceil(y1)) - i32(math.floor(y0)),
-	}
+	return live_shape_bounds(s)
 }
 
 // Returns the bounds of the live drawing (including a temporary shape view).
@@ -203,7 +189,7 @@ append_point :: proc(s: ^State, p: Point) -> raster.Rect {
 	s.drawing.count += 1
 	s.point_last = p
 	s.handoff_previous = previous
-	return previous
+	return raster.rect_union(previous, live_bounds(s))
 }
 
 // Applies shift constraints to a two-corner shape.
