@@ -34,6 +34,9 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 			shape.kind = blur
 			return
 		}
+		for &p in cache_data {
+			p = 0
+		}
 		cache := raster.Pixels {
 			data   = cache_data,
 			width  = r.w,
@@ -57,6 +60,9 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 		if cache_err != nil {
 			shape.kind = pix
 			return
+		}
+		for &p in cache_data {
+			p = 0
 		}
 		cache := raster.Pixels {
 			data   = cache_data,
