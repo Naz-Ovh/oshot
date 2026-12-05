@@ -239,6 +239,7 @@ export default class Oshot extends Extension {
       global.stage.add_child(actor);
       grab = Main.pushModal(actor);
       if (!grab) throw new Error("modal grab failed");
+      actor.grab_key_focus();
     } catch (e) {
       actor.destroy();
       throw e;
@@ -282,7 +283,13 @@ export default class Oshot extends Extension {
     this._session = session;
     session.timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HANDOFF_TIMEOUT_MS, () => {
       session.timeout = 0;
-      if (this._session === session) this._endSession("handoff-timeout");
+      if (this._session !== session) return GLib.SOURCE_REMOVE;
+      if (session.windows.length >= session.monitors.length) {
+        console.log("oshot: handoff without first-frame");
+        this._handoff();
+      } else {
+        this._endSession("handoff-timeout");
+      }
       return GLib.SOURCE_REMOVE;
     });
 
