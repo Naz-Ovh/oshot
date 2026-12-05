@@ -1,5 +1,6 @@
 package platform_linux
 
+import "core:sys/linux"
 import "wayland"
 
 // Maximum outputs a display may advertise.
@@ -145,7 +146,7 @@ roundtrip :: proc(d: ^Display) -> Error {
 	}
 }
 
-// Handles the events that can arrive during start-up: globals, wl_output and zxdg_output_v1.
+// Handles the events that can arrive during start-up: globals, outputs and early input events.
 @(private)
 startup_event :: proc(d: ^Display, ev: ^wayland.Event) -> Error {
 	if ev.object == d.registry && ev.opcode == wayland.REGISTRY_GLOBAL {
@@ -154,6 +155,23 @@ startup_event :: proc(d: ^Display, ev: ^wayland.Event) -> Error {
 			return wayland.Error(ge)
 		}
 		bind_global(d, g) or_return
+		return nil
+	}
+	// The seat advertises capabilities right after it is bound; create input objects now.
+	if d.seat != 0 && ev.object == d.seat && ev.opcode == WL_SEAT_EVENT_CAPABILITIES {
+		caps := read_uint(ev) or_return
+		update_seat(d, caps) or_return
+		return nil
+	}
+	// Close the keymap fd if the compositor answers get_keyboard during start-up.
+	if d.keyboard != 0 && ev.object == d.keyboard && ev.opcode == WL_KEYBOARD_EVENT_KEYMAP {
+		_ = read_uint(ev) or_return
+		_ = read_uint(ev) or_return
+		fd, fd_err := wayland.take_fd(&d.conn)
+		if fd_err != nil {
+			return fd_err
+		}
+		_ = linux.close(fd)
 		return nil
 	}
 	for i in 0 ..< d.output_count {
