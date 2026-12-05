@@ -1,6 +1,89 @@
 package editor
 
+import "../raster"
 import "core:testing"
+
+@(test)
+test_toolbar_text_button_starts_typing :: proc(t: ^testing.T) {
+	s := test_state(1920, 1080)
+	s.selection = raster.Rect{100, 100, 800, 600}
+	tb := toolbar_rect(&s)
+	testing.expect(t, !raster.rect_empty(tb))
+	// Find a point that hits the Text tool button.
+	hit: Point
+	found := false
+	for y := tb.y; y < tb.y + tb.h && !found; y += 2 {
+		for x := tb.x; x < tb.x + tb.w; x += 2 {
+			if toolbar_hit(&s, {f32(x), f32(y)}) == .Tool_Text {
+				hit = {f32(x), f32(y)}
+				found = true
+				break
+			}
+		}
+	}
+	testing.expect(t, found)
+	update(&s, []Event{Pointer_Button{pos = hit, pressed = true}})
+	update(&s, []Event{Pointer_Button{pos = hit, pressed = false}})
+	testing.expect_value(t, s.tool, Tool.Text)
+	// Click the image and type.
+	update(&s, []Event{Pointer_Button{pos = {300, 300}, pressed = true}})
+	testing.expect(t, s.typed.active)
+	update(&s, []Event{Key_Press{key = .Char, char = 'a', text = 'A'}})
+	testing.expect_value(t, len(s.shapes), 1)
+	ts, _ := s.shapes[0].kind.(Text_Shape)
+	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "A")
+}
+
+@(test)
+test_text_ready_draws_into_target :: proc(t: ^testing.T) {
+	s := test_state(64, 64)
+	for &p in s.image.data {
+		p = 0xFF00_0000
+	}
+	s.tool = .Text
+	update(&s, []Event{Pointer_Button{pos = {10, 10}, pressed = true}})
+	update(&s, []Event{Key_Press{key = .Char, char = 'a', text = 'A'}})
+	testing.expect_value(t, len(s.shapes), 1)
+	ts, _ := s.shapes[0].kind.(Text_Shape)
+	run := &s.runs[int(u32(ts.run))]
+	testing.expect_value(t, run_text(&s, run^), "A")
+
+	// Feed a white 16x16 bitmap as if the backend rasterized the run.
+	data, _ := make([]u32, 16 * 16, context.temp_allocator)
+	for &p in data {
+		p = 0xFFFF_FFFF
+	}
+	bitmap := raster.Pixels {
+		data   = data,
+		width  = 16,
+		height = 16,
+		stride = 16,
+	}
+	update(
+		&s,
+		[]Event{Text_Ready{run = ts.run, version = run.version, bitmap = bitmap, baseline = 12}},
+	)
+
+	target_data, _ := make([]u32, 64 * 64, context.temp_allocator)
+	target := raster.Pixels {
+		data   = target_data,
+		width  = 64,
+		height = 64,
+		stride = 64,
+	}
+	render(&s, target, {0, 0}, {0, 0, 64, 64})
+	// The text area must not stay background black.
+	painted := false
+	for y in 12 ..< 26 {
+		for x in 10 ..< 26 {
+			if target.data[y * 64 + x] != 0xFF00_0000 {
+				painted = true
+			}
+		}
+	}
+	testing.expect(t, painted)
+}
+
 
 @(test)
 test_caret_moves_by_rune :: proc(t: ^testing.T) {

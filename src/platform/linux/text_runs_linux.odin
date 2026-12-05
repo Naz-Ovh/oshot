@@ -4,12 +4,14 @@ import editor "../../editor"
 import raster "../../raster"
 import text "./text"
 import "base:runtime"
+import "core:fmt"
 import "core:strings"
 
 // Text_Engine wraps the lazily loaded font engine for the editor session.
 Text_Engine :: struct {
-	engine: text.Engine,
-	loaded: bool,
+	engine:   text.Engine,
+	loaded:   bool,
+	reported: bool, // first successful run logged once
 }
 
 // ensure loads the engine on first use.
@@ -127,8 +129,17 @@ apply_text_requests :: proc(
 			}
 			r, err := rasterize_run(te, req, state.bitmap_allocator)
 			if err != nil {
-				// Drop the run from the request cycle by leaving it pending forever.
+				fmt.eprintf("oshot: edit: text: %v\n", err)
 				continue
+			}
+			if !te.reported {
+				te.reported = true
+				fmt.eprintf(
+					"oshot: edit: text: %.0fpx -> %dx%d\n",
+					req.size_px,
+					r.bitmap.width,
+					r.bitmap.height,
+				)
 			}
 			ready[count] = r
 			evs[count] = r

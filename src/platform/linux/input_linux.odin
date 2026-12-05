@@ -2,6 +2,7 @@ package platform_linux
 
 import "../../editor"
 import "core:sys/linux"
+import "core:unicode/utf8"
 import "wayland"
 import "xkb"
 
@@ -89,7 +90,7 @@ translate_key :: proc(
 	count: ^int,
 ) -> bool {
 	buf: [128]byte
-	sym, _ := xkb.key(&inp.xkb, keycode, buf[:])
+	sym, utf8_text := xkb.key(&inp.xkb, keycode, buf[:])
 	mods := xkb.modifiers(&inp.xkb)
 	press := editor.Key_Press {
 		ctrl  = .Ctrl in mods,
@@ -114,7 +115,7 @@ translate_key :: proc(
 	case xkb.KEY_BACKSPACE:
 		press.key = .Backspace
 	case:
-		r := xkb.keysym_rune(&inp.xkb, sym)
+		r, _ := utf8.decode_rune_in_string(utf8_text)
 		if r == 0 || r > 0x10FFFF {
 			return false
 		}
