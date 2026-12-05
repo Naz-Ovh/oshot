@@ -36,3 +36,11 @@ The file is UTF-8 text with one `key = value` per line.
 | --- | --- | --- | --- |
 | `hotkey` | GTK accelerator string | `<Shift><Super>s` | 1–64 bytes, printable ASCII (0x21–0x7E), no spaces |
 | `save_dir` | absolute path | empty (`~/Pictures/Screenshots`) | empty, or starts with `/`, at most 4096 bytes, no newline or NUL |
+| `color` | `#RRGGBB` | `#E53935` | exactly 7 characters, `#` then six hex digits (either case) |
+| `width` | integer | `4` | one of 2, 4, 6, 10, 16 |
+| `tool` | tool name | `select` | `select`, `rectangle`, `ellipse`, `line`, `arrow`, `pen`, `marker`, `text`, `badge`, `blur`, `pixelate` |
+
+`settings.parse` ignores unknown keys and rejects an invalid value with the
+line number. `settings.set` validates one key/value and returns `Unknown_Key`
+for a key outside the table. `settings.format` writes every key in the table
+order with a comment above it and a blank line between keys.

@@ -210,7 +210,7 @@ test_format_exact_output :: proc(t: ^testing.T) {
 	text, err := format(s)
 	defer delete(text)
 	testing.expect(t, err == nil)
-	expected := "# Oshot settings. One \"key = value\" per line.\n\n# Global shortcut that starts a screenshot, as a GTK accelerator.\nhotkey = <Shift><Super>s\n\n# Folder for saved screenshots. Empty means ~/Pictures/Screenshots.\nsave_dir = \n"
+	expected := "# Oshot settings. One \"key = value\" per line.\n\n# Global shortcut that starts a screenshot, as a GTK accelerator.\nhotkey = <Shift><Super>s\n\n# Folder for saved screenshots. Empty means ~/Pictures/Screenshots.\nsave_dir = \n\n# Annotation color as #RRGGBB.\ncolor = #E53935\n\n# Annotation stroke width in logical pixels: 2, 4, 6, 10 or 16.\nwidth = 4\n\n# Tool selected when the editor opens.\ntool = select\n"
 	testing.expect_value(t, text, expected)
 }
 
@@ -273,4 +273,107 @@ test_error_paths_leak_nothing :: proc(t: ^testing.T) {
 
 		leak_check_end(t, &lc)
 	}
+}
+
+@(test)
+test_parse_color_width_tool :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	s, line, err := parse("color = #00ff7F\nwidth = 10\ntool = text\n")
+	defer destroy(&s)
+	testing.expect(t, err == nil)
+	testing.expect_value(t, line, 0)
+	testing.expect_value(t, s.color, "#00ff7F")
+	testing.expect_value(t, s.width, 10)
+	testing.expect_value(t, s.tool, "text")
+}
+
+@(test)
+test_parse_new_key_defaults :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	s, _, err := parse("")
+	defer destroy(&s)
+	testing.expect(t, err == nil)
+	testing.expect_value(t, s.color, DEFAULT_COLOR)
+	testing.expect_value(t, s.width, DEFAULT_WIDTH)
+	testing.expect_value(t, s.tool, DEFAULT_TOOL)
+}
+
+@(test)
+test_parse_invalid_new_values :: proc(t: ^testing.T) {
+	cases := []struct {
+		text: string,
+		want: Settings_Error,
+	} {
+		{"color = #12345\n", .Bad_Color},
+		{"color = #1234567\n", .Bad_Color},
+		{"color = 1234567\n", .Bad_Color},
+		{"color = #12345g\n", .Bad_Color},
+		{"width = 3\n", .Bad_Width},
+		{"width = abc\n", .Bad_Width},
+		{"width = \n", .Bad_Width},
+		{"tool = spray\n", .Bad_Tool},
+	}
+	for c in cases {
+		lc: Leak_Check
+		leak_check_begin(&lc)
+		s, line, err := parse(c.text)
+		destroy(&s)
+		testing.expectf(t, err == c.want, "%q: err=%v want=%v", c.text, err, c.want)
+		testing.expect_value(t, line, 1)
+		leak_check_end(t, &lc)
+	}
+}
+
+@(test)
+test_set_validates_and_applies :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	s, _ := defaults()
+	defer destroy(&s)
+
+	testing.expect(t, set(&s, "width", "16") == nil)
+	testing.expect_value(t, s.width, 16)
+	testing.expect(t, set(&s, "color", "#abcdef") == nil)
+	testing.expect_value(t, s.color, "#abcdef")
+	testing.expect(t, set(&s, "tool", "pixelate") == nil)
+	testing.expect_value(t, s.tool, "pixelate")
+	testing.expect(t, set(&s, "hotkey", "<Super>p") == nil)
+	testing.expect_value(t, s.hotkey, "<Super>p")
+	testing.expect(t, set(&s, "save_dir", "/tmp/x") == nil)
+	testing.expect_value(t, s.save_dir, "/tmp/x")
+
+	testing.expect(t, set(&s, "width", "7") == Settings_Error.Bad_Width)
+	testing.expect(t, set(&s, "color", "red") == Settings_Error.Bad_Color)
+	testing.expect(t, set(&s, "tool", "nope") == Settings_Error.Bad_Tool)
+	testing.expect(t, set(&s, "nope", "x") == Settings_Error.Unknown_Key)
+}
+
+@(test)
+test_all_keys_round_trip :: proc(t: ^testing.T) {
+	lc: Leak_Check
+	leak_check_begin(&lc)
+	defer leak_check_end(t, &lc)
+
+	original, _ := defaults()
+	defer destroy(&original)
+	original.width = 6
+	text, format_err := format(original)
+	defer delete(text)
+	testing.expect(t, format_err == nil)
+
+	round_tripped, _, rt_err := parse(text)
+	defer destroy(&round_tripped)
+	testing.expect(t, rt_err == nil)
+	testing.expect_value(t, round_tripped.hotkey, original.hotkey)
+	testing.expect_value(t, round_tripped.color, original.color)
+	testing.expect_value(t, round_tripped.width, original.width)
+	testing.expect_value(t, round_tripped.tool, original.tool)
 }
