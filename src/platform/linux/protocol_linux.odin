@@ -69,6 +69,8 @@ WL_KEYBOARD_REQUEST_RELEASE :: 0
 // wl_keyboard event opcode.
 WL_KEYBOARD_EVENT_KEYMAP :: 0
 // wl_keyboard event opcode.
+WL_KEYBOARD_EVENT_LEAVE :: 2
+// Keyboard key event.
 WL_KEYBOARD_EVENT_KEY :: 3
 // wl_keyboard event opcode.
 WL_KEYBOARD_EVENT_MODIFIERS :: 4

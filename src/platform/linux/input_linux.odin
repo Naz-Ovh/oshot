@@ -14,6 +14,8 @@ Input :: struct {
 	xkb:             xkb.Keyboard,
 	pointer_surface: int, // index into screens, or -1
 	last_serial:     u32,
+	enter_serial:    u32,
+	pointer_pos:     editor.Point,
 	repeat_timer:    linux.Fd,
 	repeat_open:     bool,
 	repeat_rate:     i32,
@@ -192,12 +194,12 @@ cursor_shape_value :: proc(c: editor.Cursor) -> u32 {
 // Sets the cursor shape for the pointer that most recently entered a window.
 @(require_results)
 set_cursor_shape :: proc(d: ^Display, inp: ^Input, cursor: editor.Cursor) -> Error {
-	if d.cursor_device == 0 || inp.last_serial == 0 {
+	if d.cursor_device == 0 || inp.enter_serial == 0 {
 		return nil
 	}
 	m: wayland.Message
 	wayland.message_begin(&m, d.cursor_device, WP_CURSOR_SHAPE_DEVICE_V1_REQUEST_SET_SHAPE)
-	wayland.put_uint(&m, inp.last_serial)
+	wayland.put_uint(&m, inp.enter_serial)
 	wayland.put_uint(&m, cursor_shape_value(cursor))
 	return wayland.send(&d.conn, &m)
 }

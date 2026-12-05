@@ -1,6 +1,5 @@
 package platform_linux
 
-import "core:sys/linux"
 import "wayland"
 
 // Maximum outputs a display may advertise.
@@ -19,22 +18,23 @@ Output :: struct {
 
 // Display is one Wayland connection and the globals the editor uses.
 Display :: struct {
-	conn:            wayland.Connection,
-	registry:        u32,
-	compositor:      u32,
-	shm:             u32,
-	wm_base:         u32,
-	seat:            u32,
-	viewporter:      u32,
-	output_manager:  u32,
-	cursor_manager:  u32,
-	data_device_mgr: u32,
-	outputs:         [MAX_OUTPUTS]Output,
-	output_count:    int,
-	pointer:         u32,
-	keyboard:        u32,
-	cursor_device:   u32,
-	seat_version:    u32,
+	conn:              wayland.Connection,
+	registry:          u32,
+	compositor:        u32,
+	shm:               u32,
+	wm_base:           u32,
+	seat:              u32,
+	viewporter:        u32,
+	output_manager:    u32,
+	cursor_manager:    u32,
+	data_device_mgr:   u32,
+	outputs:           [MAX_OUTPUTS]Output,
+	output_count:      int,
+	pointer:           u32,
+	keyboard:          u32,
+	cursor_device:     u32,
+	seat_version:      u32,
+	seat_capabilities: u32,
 }
 
 // Display_Error names display start-up failures.
@@ -158,21 +158,9 @@ startup_event :: proc(d: ^Display, ev: ^wayland.Event) -> Error {
 		bind_global(d, g) or_return
 		return nil
 	}
-	// The seat advertises capabilities right after it is bound; create input objects now.
+	// Defer creating input objects until the input state is initialized.
 	if d.seat != 0 && ev.object == d.seat && ev.opcode == WL_SEAT_EVENT_CAPABILITIES {
-		caps := read_uint(ev) or_return
-		update_seat(d, caps) or_return
-		return nil
-	}
-	// Close the keymap fd if the compositor answers get_keyboard during start-up.
-	if d.keyboard != 0 && ev.object == d.keyboard && ev.opcode == WL_KEYBOARD_EVENT_KEYMAP {
-		_ = read_uint(ev) or_return
-		_ = read_uint(ev) or_return
-		fd, fd_err := wayland.take_fd(&d.conn)
-		if fd_err != nil {
-			return fd_err
-		}
-		_ = linux.close(fd)
+		d.seat_capabilities = read_uint(ev) or_return
 		return nil
 	}
 	for i in 0 ..< d.output_count {

@@ -100,6 +100,10 @@ edit :: proc() -> int {
 		return 4
 	}
 	defer input_destroy(&inp)
+	if seat_err := update_seat(&display, display.seat_capabilities); seat_err != nil {
+		fmt.eprintf("oshot: edit: input: %v\n", seat_err)
+		return 4
+	}
 
 	epfd, epoll_err := linux.epoll_create1({.FDCLOEXEC})
 	if epoll_err != nil {
@@ -129,6 +133,7 @@ edit :: proc() -> int {
 	events: [MAX_EVENTS]editor.Event
 	ready: [8]linux.EPoll_Event
 	loop: for {
+		free_all(context.temp_allocator)
 		if flush_err := wayland.flush(&display.conn); flush_err != nil {
 			fmt.eprintf("oshot: edit: %v\n", flush_err)
 			exit_code = 5
@@ -375,6 +380,9 @@ keyboard_event :: proc(
 		}
 		input_keymap(inp, fd, size) or_return
 		return false, nil
+	case WL_KEYBOARD_EVENT_LEAVE:
+		input_set_repeat(inp, false)
+		return false, nil
 	case WL_KEYBOARD_EVENT_MODIFIERS:
 		_ = read_uint(ev) or_return
 		depressed := read_uint(ev) or_return
@@ -431,6 +439,7 @@ pointer_event :: proc(
 		x := read_int(ev) or_return
 		y := read_int(ev) or_return
 		inp.last_serial = serial
+		inp.enter_serial = serial
 		inp.pointer_surface = surface_index(screens, surface)
 		pointer_move(screens, inp, f32(x) / 256.0, f32(y) / 256.0, events, count)
 		set_cursor_shape(d, inp, state.cursor) or_return
@@ -439,6 +448,7 @@ pointer_event :: proc(
 		_ = read_uint(ev) or_return
 		_ = read_uint(ev) or_return
 		inp.pointer_surface = -1
+		inp.enter_serial = 0
 		return false, nil
 	case WL_POINTER_EVENT_MOTION:
 		_ = read_uint(ev) or_return
@@ -456,7 +466,7 @@ pointer_event :: proc(
 		}
 		inp.last_serial = serial
 		pressed := pstate == INPUT_STATE_PRESSED
-		push_event(events, count, editor.Pointer_Button{pos = state.pointer, pressed = pressed})
+		push_event(events, count, editor.Pointer_Button{pos = inp.pointer_pos, pressed = pressed})
 		return false, nil
 	case:
 		return false, nil
@@ -477,6 +487,7 @@ pointer_move :: proc(
 	}
 	m := screens[inp.pointer_surface].monitor
 	p := editor.surface_to_image(m.slice, m.w, m.h, local_x, local_y)
+	inp.pointer_pos = p
 	push_event(events, count, editor.Pointer_Move{pos = p})
 }
 

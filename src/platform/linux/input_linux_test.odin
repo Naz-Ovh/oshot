@@ -71,3 +71,19 @@ test_translate_key_produces_text :: proc(t: ^testing.T) {
 		testing.expect_value(t, press.char, 'a')
 	}
 }
+
+@(test)
+test_translate_control_shortcut :: proc(t: ^testing.T) {
+	inp: Input
+	if !testing.expect(t, input_init(&inp) == nil) {return}
+	defer input_destroy(&inp)
+	if !testing.expect(t, xkb.set_keymap_names(&inp.xkb, "us") == nil) {return}
+	ctrl := xkb.mod_mask(&inp.xkb, "Control")
+	xkb.update_mods(&inp.xkb, ctrl, 0, 0, 0)
+	events: [MAX_EVENTS]editor.Event
+	count := 0
+	testing.expect(t, translate_key(&inp, 31, &events, &count))
+	press, ok := events[0].(editor.Key_Press)
+	testing.expect(t, ok && press.ctrl)
+	testing.expect_value(t, press.char, 's')
+}
