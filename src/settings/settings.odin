@@ -68,6 +68,9 @@ TOOL_NAMES :: [11]string {
 // Returns settings with every default, cloned into allocator.
 @(require_results)
 defaults :: proc(allocator := context.allocator) -> (s: Settings, err: runtime.Allocator_Error) {
+	defer if err != nil {
+		destroy(&s, allocator)
+	}
 	s.hotkey = strings.clone(DEFAULT_HOTKEY, allocator) or_return
 	s.color = strings.clone(DEFAULT_COLOR, allocator) or_return
 	s.width = DEFAULT_WIDTH

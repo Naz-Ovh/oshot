@@ -63,6 +63,7 @@ export_png :: proc(
 	}
 
 	out := make([dynamic]byte, 0, 4096, allocator) or_return
+	defer delete(out)
 	save_err := png.save_to_buffer(
 		&out,
 		&img,
@@ -70,12 +71,10 @@ export_png :: proc(
 		allocator = allocator,
 	)
 	if save_err != nil {
-		delete(out)
 		return nil, save_err
 	}
 	// Return an exact-size slice so the caller frees it with a matching delete.
 	result := make([]byte, len(out), allocator) or_return
 	copy(result, out[:])
-	delete(out)
 	return result, nil
 }

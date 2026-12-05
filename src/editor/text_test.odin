@@ -126,7 +126,7 @@ test_text_size_for_width :: proc(t: ^testing.T) {
 	expected := [5]f32{14, 18, 24, 32, 48}
 	for w, i in WIDTHS {
 		s.style.width = w * s.ui_scale
-		testing.expect_value(t, text_size_for(&s), expected[i] * s.ui_scale)
+		testing.expect_value(t, text_size_for(&s, s.style.width), expected[i] * s.ui_scale)
 	}
 }
 

@@ -143,7 +143,7 @@ finish_save :: proc(state: ^editor.State, cfg: settings.Settings) -> bool {
 		fmt.eprintf("oshot: save failed: no HOME for the default folder\n")
 		return false
 	}
-	_, save_err := editor.save_png(dir, bytes, time.now())
+	_, save_err := editor.save_png(dir, bytes, time.now(), context.temp_allocator)
 	if save_err != nil {
 		fmt.eprintf("oshot: save failed: %v\n", save_err)
 		return false

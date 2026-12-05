@@ -15,9 +15,9 @@ test_save_twice_same_second :: proc(t: ^testing.T) {
 	now := time.Time {
 		_nsec = i64(1_600_000_000) * 1_000_000_000,
 	}
-	first, err1 := save_png(dir, bytes, now)
+	first, err1 := save_png(dir, bytes, now, context.temp_allocator)
 	testing.expect(t, err1 == nil)
-	second, err2 := save_png(dir, bytes, now)
+	second, err2 := save_png(dir, bytes, now, context.temp_allocator)
 	testing.expect(t, err2 == nil)
 
 	testing.expect(t, first != second)

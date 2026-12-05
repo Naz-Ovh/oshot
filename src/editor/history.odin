@@ -85,6 +85,25 @@ apply_edit :: proc(s: ^State, edit: Edit, forward: bool) -> raster.Rect {
 	case Edit_Style:
 		if shape := shape_mut(s, e.id); shape != nil {
 			shape.style = e.after if forward else e.before
+			switch k in shape.kind {
+			case Text_Shape:
+				set_run_style(s, k.run, text_size_for(s, shape.style.width), shape.style.color)
+			case Badge_Shape:
+				set_run_style(
+					s,
+					k.run,
+					badge_radius(s, shape.style.width) * 1.2,
+					badge_number_color(shape.style.color),
+				)
+			case Rect_Shape,
+			     Ellipse_Shape,
+			     Line_Shape,
+			     Arrow_Shape,
+			     Pen_Shape,
+			     Marker_Shape,
+			     Blur_Shape,
+			     Pixelate_Shape:
+			}
 		}
 	case Edit_Text:
 		if shape := shape_mut(s, e.id); shape != nil {
@@ -101,6 +120,10 @@ apply_edit :: proc(s: ^State, edit: Edit, forward: bool) -> raster.Rect {
 			}
 		}
 	}
+	if shape := shape_mut(s, edit_id(edit));
+	   shape != nil && !shape.alive && s.selected == edit_id(edit) {
+		s.selected = NO_SHAPE
+	}
 	after := shape_bounds(s, edit_id(edit))
 	dirty := raster.rect_union(before, after)
 	// Effects must recompute when they become alive or change position or strength.
@@ -108,7 +131,7 @@ apply_edit :: proc(s: ^State, edit: Edit, forward: bool) -> raster.Rect {
 		effect_recompute(s, id)
 	}
 	rebuild_layer(s, dirty)
-	return dirty
+	return grow_ui(s, dirty)
 }
 
 // Returns the shape id of an edit.

@@ -33,7 +33,7 @@ press_text :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) 
 // Starts a new text shape at p and begins typing.
 @(private)
 new_text_at :: proc(s: ^State, p: Point) -> raster.Rect {
-	size := text_size_for(s)
+	size := text_size_for(s, s.style.width)
 	run := new_run(s, "", size, s.style.color)
 	shape := Shape {
 		kind = Text_Shape{run = run, pos = p},
@@ -223,7 +223,7 @@ place_symbol :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish
 	if s.symbol_index < 0 || s.symbol_index >= 12 {
 		return {}, .None
 	}
-	size := text_size_for(s) * 1.5
+	size := text_size_for(s, s.style.width) * 1.5
 	symbols := SYMBOLS
 	run := new_run(s, symbols[s.symbol_index], size, s.style.color)
 	shape := Shape {

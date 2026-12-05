@@ -59,6 +59,7 @@ runs_destroy :: proc(s: ^State) {
 	for &run in s.runs {
 		if len(run.bitmap.data) > 0 {
 			delete(run.bitmap.data, s.bitmap_allocator)
+			run.bitmap = {}
 		}
 	}
 }
@@ -120,8 +121,8 @@ set_run_style :: proc(s: ^State, id: Text_Run_Id, size_px: f32, color: u32) {
 }
 
 // Returns the text size for the current width setting.
-text_size_for :: proc(s: ^State) -> f32 {
-	index := current_width_index(s)
+text_size_for :: proc(s: ^State, width: f32) -> f32 {
+	index := current_width_index(s, width)
 	sizes := [5]f32{14, 18, 24, 32, 48}
 	return sizes[index] * s.ui_scale
 }
@@ -494,6 +495,7 @@ update_caret_run :: proc(s: ^State) {
 		return
 	}
 	set_run_text(s, s.typed.caret_run, prefix)
+	set_run_style(s, s.typed.caret_run, run.size_px, run.color)
 }
 
 // Draws the typing caret for the active text shape.
@@ -520,8 +522,14 @@ draw_caret :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		}
 	}
 	line_height := i32(run.size_px)
-	if len(run.bitmap.data) > 0 && line > 0 {
-		line_height = run.bitmap.height / i32(max(1, line + 1))
+	if len(run.bitmap.data) > 0 {
+		total_lines := 1
+		for c in text {
+			if c == '\n' {
+				total_lines += 1
+			}
+		}
+		line_height = run.bitmap.height / i32(total_lines)
 	}
 	cx := i32(ts.pos[0] + s.shapes[index].offset[0]) + caret_run_width(caret_run)
 	cy := i32(ts.pos[1] + s.shapes[index].offset[1]) + i32(line) * line_height

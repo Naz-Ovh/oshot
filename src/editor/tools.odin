@@ -13,18 +13,18 @@ select_color :: proc(s: ^State, index: int) -> raster.Rect {
 
 // Steps the width by +/- one and returns the dirty rect.
 step_width :: proc(s: ^State, direction: i32) -> raster.Rect {
-	index := current_width_index(s)
+	index := current_width_index(s, s.style.width)
 	index = clamp(index + int(direction), 0, len(WIDTHS) - 1)
 	return apply_style(s, Style{color = s.style.color, width = WIDTHS[index] * s.ui_scale})
 }
 
 // Returns the index of the current width in WIDTHS.
 @(private)
-current_width_index :: proc(s: ^State) -> int {
+current_width_index :: proc(s: ^State, width: f32) -> int {
 	best := 0
 	best_dist := f32(1e18)
 	for w, i in WIDTHS {
-		dist := abs(w * s.ui_scale - s.style.width)
+		dist := abs(w * s.ui_scale - width)
 		if dist < best_dist {
 			best_dist = dist
 			best = i
@@ -54,7 +54,7 @@ apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 	// Text size follows the width setting; effects recompute their strength.
 	switch k in shape.kind {
 	case Text_Shape:
-		set_run_style(s, k.run, text_size_for(s), style.color)
+		set_run_style(s, k.run, text_size_for(s, s.style.width), style.color)
 	case Badge_Shape:
 		set_run_style(
 			s,

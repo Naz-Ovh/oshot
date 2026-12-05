@@ -59,7 +59,7 @@ print_settings :: proc() -> int {
 	if err != nil {
 		fmt.eprintf("oshot: settings: line %d: %v\n", line, err)
 		settings.destroy(&cfg)
-		cfg, _ = settings.defaults()
+		return 1
 	}
 	defer settings.destroy(&cfg)
 
@@ -84,7 +84,7 @@ set_setting :: proc(key, value: string) -> int {
 	if err != nil {
 		fmt.eprintf("oshot: settings: line %d: %v\n", line, err)
 		settings.destroy(&cfg)
-		cfg, _ = settings.defaults()
+		return 1
 	}
 	defer settings.destroy(&cfg)
 

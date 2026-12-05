@@ -10,7 +10,15 @@ import "core:time/timezone"
 
 // Writes png_bytes to dir/Screenshot_YYYY-MM-DD_HH-MM-SS.png in local time, atomically, never overwriting.
 @(require_results)
-save_png :: proc(dir: string, png_bytes: []byte, now: time.Time) -> (path: string, err: Error) {
+save_png :: proc(
+	dir: string,
+	png_bytes: []byte,
+	now: time.Time,
+	allocator := context.allocator,
+) -> (
+	path: string,
+	err: Error,
+) {
 	if os_err := os.make_directory_all(dir); os_err != nil && os_err != .Exist {
 		return "", os_err
 	}
@@ -36,7 +44,7 @@ save_png :: proc(dir: string, png_bytes: []byte, now: time.Time) -> (path: strin
 		if write_err := write_atomic(full, png_bytes); write_err != nil {
 			return "", write_err
 		}
-		return full, nil
+		return strings.clone(full, allocator)
 	}
 	return "", Save_Error.Name_Taken
 }

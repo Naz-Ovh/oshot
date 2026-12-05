@@ -136,9 +136,10 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 		idx := symbol_hit(s, p)
 		if idx >= 0 {
 			s.symbol_index = idx
+			panel := symbol_panel_rect(s)
 			s.symbol_picker.open = false
 			s.tool = .Select
-			return raster.rect_union(dirty, grow_ui(s, symbol_panel_rect(s))), .None
+			return raster.rect_union(dirty, grow_ui(s, panel)), .None
 		}
 		// A press outside the panel closes it.
 		dirty = raster.rect_union(dirty, grow_ui(s, symbol_panel_rect(s)))
@@ -170,8 +171,11 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 		if hit != NO_SHAPE {
 			if s.selected != hit {
 				dirty = raster.rect_union(
-					grow_ui(s, shape_bounds(s, s.selected)),
-					grow_ui(s, shape_bounds(s, hit)),
+					dirty,
+					raster.rect_union(
+						grow_ui(s, shape_bounds(s, s.selected)),
+						grow_ui(s, shape_bounds(s, hit)),
+					),
 				)
 				s.selected = hit
 				s.style = s.shapes[int(u32(hit))].style
@@ -183,7 +187,7 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 		}
 	}
 	if s.tool != .Select {
-		dirty = grow_ui(s, toolbar_rect(s))
+		dirty = raster.rect_union(dirty, grow_ui(s, toolbar_rect(s)))
 		start_shape(s, p)
 		return dirty, .None
 	}
@@ -313,9 +317,13 @@ key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finis
 			if e.ctrl {
 				// Keep the editor-wide shortcuts while typing.
 				if e.char == 's' {
-					return {}, .Save
+					return end_typing(s), .Save
 				}
-				return char_key(s, e), .None
+				if e.char == 'z' || e.char == 'y' {
+					d := end_typing(s)
+					return raster.rect_union(d, char_key(s, e)), .None
+				}
+				return {}, .None
 			}
 			r := e.text
 			if r == 0 {
@@ -360,6 +368,9 @@ key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finis
 // Handles tool, color, width and undo/redo shortcuts.
 @(private)
 char_key :: proc(s: ^State, e: Key_Press) -> raster.Rect {
+	if e.alt {
+		return {}
+	}
 	if e.ctrl {
 		switch e.char {
 		case 'z':
