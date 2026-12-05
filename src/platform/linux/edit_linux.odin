@@ -84,6 +84,7 @@ edit :: proc() -> int {
 	}
 	te: Text_Engine
 	defer text_engine_unload(&te)
+	defer editor.destroy_heap(&state)
 
 	inp: Input
 	if inp_err := input_init(&inp); inp_err != nil {

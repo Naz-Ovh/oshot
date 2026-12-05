@@ -532,9 +532,46 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	return nil
 }
 
+// Frees the heap-owned bitmaps and caches; leaves session-arena buffers alone.
+destroy_heap :: proc(s: ^State) {
+	runs_destroy(s)
+	if len(s.blur_scratch) > 0 {
+		delete(s.blur_scratch, s.bitmap_allocator)
+		s.blur_scratch = nil
+	}
+	for &shape in s.shapes {
+		switch k in shape.kind {
+		case Blur_Shape:
+			if len(k.cache.data) > 0 {
+				delete(k.cache.data, s.bitmap_allocator)
+			}
+			shape.kind = Blur_Shape {
+				a = k.a,
+				b = k.b,
+			}
+		case Pixelate_Shape:
+			if len(k.cache.data) > 0 {
+				delete(k.cache.data, s.bitmap_allocator)
+			}
+			shape.kind = Pixelate_Shape {
+				a = k.a,
+				b = k.b,
+			}
+		case Rect_Shape,
+		     Ellipse_Shape,
+		     Line_Shape,
+		     Arrow_Shape,
+		     Pen_Shape,
+		     Marker_Shape,
+		     Text_Shape,
+		     Badge_Shape:
+		}
+	}
+}
+
 // Frees the state's annotation buffers, allocated by init with the same allocator.
 destroy :: proc(s: ^State, allocator := context.allocator) {
-	runs_destroy(s)
+	destroy_heap(s)
 	delete(s.shapes)
 	delete(s.points)
 	delete(s.mask.data, allocator)
@@ -543,8 +580,5 @@ destroy :: proc(s: ^State, allocator := context.allocator) {
 	delete(s.redo_stack)
 	delete(s.runs)
 	delete(s.text_bytes)
-	if len(s.blur_scratch) > 0 {
-		delete(s.blur_scratch, s.bitmap_allocator)
-	}
 	s^ = {}
 }
