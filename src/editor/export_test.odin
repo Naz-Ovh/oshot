@@ -84,3 +84,20 @@ test_export_includes_shapes :: proc(t: ^testing.T) {
 		image.destroy(decoded)
 	}
 }
+
+@(test)
+test_export_transparent_pixel_uses_straight_alpha :: proc(t: ^testing.T) {
+	s := test_state(1, 1)
+	s.image.data[0] = 0x8080_4020
+	bytes, err := export_png(&s, raster.Rect{0, 0, 1, 1})
+	if !testing.expect(t, err == nil) {return}
+	defer delete(bytes)
+	decoded := png.load_from_bytes(bytes) or_else nil
+	if testing.expect(t, decoded != nil) {
+		defer image.destroy(decoded)
+		testing.expect_value(t, decoded.pixels[0], u8(128))
+		testing.expect_value(t, decoded.pixels[1], u8(64))
+		testing.expect_value(t, decoded.pixels[2], u8(32))
+		testing.expect_value(t, decoded.pixels[3], u8(128))
+	}
+}

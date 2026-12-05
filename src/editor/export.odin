@@ -12,6 +12,7 @@ Save_Error :: enum u8 {
 	None,
 	Name_Taken,
 	Empty_Rect,
+	Image_Too_Large,
 }
 
 // Error carries a PNG, allocation, file or save failure.
@@ -43,22 +44,28 @@ export_png :: proc(
 		channels = 4,
 		depth    = 8,
 	}
-	img.pixels = make([dynamic]byte, 0, img.width * img.height * 4, allocator) or_return
+	if img.width > max(int) / img.height / 4 {
+		return nil, Save_Error.Image_Too_Large
+	}
+	img.pixels = make([dynamic]byte, img.width * img.height * 4, allocator) or_return
 	defer delete(img.pixels)
 	for y in 0 ..< clipped.h {
 		row := s.image.data[i64(clipped.y + y) * i64(s.image.stride) + i64(clipped.x):][:clipped.w]
 		layer_row := s.layer.data[i64(clipped.y + y) * i64(s.layer.stride) +
 		i64(clipped.x):][:clipped.w]
 		for px, i in row {
-			// Composite the premultiplied annotation layer over the opaque capture.
-			rgb := raster.over(px, layer_row[i])
-			append(
-				&img.pixels,
-				byte((rgb >> 16) & 0xFF),
-				byte((rgb >> 8) & 0xFF),
-				byte(rgb & 0xFF),
-				byte((rgb >> 24) & 0xFF),
-			) or_return
+			// Convert the straight capture to premultiplied form for compositing.
+			pixel := raster.over(raster.premultiply(px), layer_row[i])
+			alpha := pixel >> 24
+			offset := (int(y) * img.width + i) * 4
+			for channel in 0 ..< 3 {
+				value := (pixel >> uint((2 - channel) * 8)) & 0xFF
+				if alpha > 0 && alpha < 255 {
+					value = min(255, (value * 255 + alpha / 2) / alpha)
+				}
+				img.pixels[offset + channel] = byte(value)
+			}
+			img.pixels[offset + 3] = byte(alpha)
 		}
 	}
 
