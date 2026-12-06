@@ -224,12 +224,18 @@ append_point :: proc(s: ^State, p: Point) -> raster.Rect {
 	if dx * dx + dy * dy < 1 {
 		return {}
 	}
-	previous := live_bounds(s)
+	prev := s.point_last
 	append(&s.points, p)
 	s.drawing.count += 1
 	s.point_last = p
-	s.handoff_previous = previous
-	return raster.rect_union(previous, live_bounds(s))
+	s.handoff_previous = live_bounds(s)
+	radius := tool_size_px(s, s.drawing.kind) / 2
+	pad := radius + 2
+	x0 := i32(math.floor(min(prev[0], p[0]) - pad))
+	y0 := i32(math.floor(min(prev[1], p[1]) - pad))
+	x1 := i32(math.ceil(max(prev[0], p[0]) + pad))
+	y1 := i32(math.ceil(max(prev[1], p[1]) + pad))
+	return raster.Rect{x0, y0, x1 - x0, y1 - y0}
 }
 
 // Returns the capture-pixel size for a tool from the state's sizes.

@@ -167,3 +167,34 @@ test_crop_key_shortcut_vs_copy_and_typing :: proc(t: ^testing.T) {
 	ts := s.shapes[0].kind.(Text_Shape)
 	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "c")
 }
+
+@(test)
+test_marker_append_point_dirties_only_new_segment :: proc(t: ^testing.T) {
+	s := test_state(1000, 1000)
+	s.selection = {0, 0, 1000, 1000}
+	s.tool = .Marker
+	s.sizes[.Marker] = 20
+	update(&s, []Event{Pointer_Button{pos = {50, 50}, pressed = true}})
+
+	radius := s.sizes[.Marker] * s.ui_scale / 2
+	pad := i32(radius + 2)
+	prev := Point{50, 50}
+	for i in 1 ..= 200 {
+		next := Point{50 + f32(i) * 3, 50 + f32((i * 7) % 40)}
+		res := update(&s, []Event{Pointer_Move{pos = next}})
+		max_w := i32(abs(next[0] - prev[0])) + 2 * pad + 2
+		max_h := i32(abs(next[1] - prev[1])) + 2 * pad + 2
+		testing.expect(t, res.dirty.w <= max_w && res.dirty.h <= max_h)
+		if i == 100 {
+			expected := raster.Rect {
+				i32(min(prev[0], next[0])) - pad,
+				i32(min(prev[1], next[1])) - pad,
+				i32(max(prev[0], next[0])) + pad - (i32(min(prev[0], next[0])) - pad),
+				i32(max(prev[1], next[1])) + pad - (i32(min(prev[1], next[1])) - pad),
+			}
+			testing.expect_value(t, res.dirty, expected)
+		}
+		prev = next
+	}
+	update(&s, []Event{Pointer_Button{pos = prev, pressed = false}})
+}

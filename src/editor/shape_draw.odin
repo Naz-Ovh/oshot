@@ -62,10 +62,12 @@ draw_shape_value :: proc(
 	case Arrow_Shape:
 		bounds = draw_arrow(s, shape, mask, ox, oy, half)
 	case Pen_Shape:
-		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, half)
+		draw_polyline_clipped(s, k.first, k.count, dst, origin, clip, ox, oy, half, color)
+		return
 	case Marker_Shape:
-		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, shape.style.width / 2)
-		color = raster.premultiply((shape.style.color & 0x00FF_FFFF) | 0x6600_0000)
+		marker_color := raster.premultiply((shape.style.color & 0x00FF_FFFF) | 0x6600_0000)
+		draw_polyline_clipped(s, k.first, k.count, dst, origin, clip, ox, oy, half, marker_color)
+		return
 	case Text_Shape:
 		draw_text_shape(s, k, dst, local_offset, clip)
 		return
@@ -158,6 +160,57 @@ draw_arrow :: proc(s: ^State, shape: ^Shape, mask: raster.Mask, ox, oy, half: f3
 		bounds = raster.mask_triangle(mask, b, c1, c2)
 	}
 	return bounds
+}
+
+// Draws a polyline clipped to clip using a view of s.mask, so segments outside clip skip pixel work.
+@(private)
+draw_polyline_clipped :: proc(
+	s: ^State,
+	first, count: u32,
+	dst: raster.Pixels,
+	origin: [2]i32,
+	clip: raster.Rect,
+	ox, oy, radius: f32,
+	color: u32,
+) {
+	local_clip := raster.rect_intersect(clip, raster.pixels_bounds(dst))
+	if raster.rect_empty(local_clip) {
+		return
+	}
+	mask_area := raster.rect_intersect(
+		raster.Rect{origin[0] + local_clip.x, origin[1] + local_clip.y, local_clip.w, local_clip.h},
+		raster.Rect{0, 0, s.mask.width, s.mask.height},
+	)
+	if raster.rect_empty(mask_area) {
+		return
+	}
+	start := int(mask_area.y) * int(s.mask.stride) + int(mask_area.x)
+	view := raster.Mask {
+		data   = s.mask.data[start:],
+		width  = mask_area.w,
+		height = mask_area.h,
+		stride = s.mask.stride,
+	}
+	bounds := draw_polyline(
+		s,
+		first,
+		count,
+		view,
+		ox - f32(mask_area.x),
+		oy - f32(mask_area.y),
+		radius,
+	)
+	if raster.rect_empty(bounds) {
+		return
+	}
+	sub_local := raster.Rect {
+		mask_area.x - origin[0],
+		mask_area.y - origin[1],
+		mask_area.w,
+		mask_area.h,
+	}
+	sub_dst := raster.sub_pixels(dst, sub_local)
+	raster.blend_mask(sub_dst, view, bounds, color)
 }
 
 // Draws a polyline of points into the mask, returning the union bounds.

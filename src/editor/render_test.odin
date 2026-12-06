@@ -245,3 +245,46 @@ test_damage_transform_box_moves :: proc(t: ^testing.T) {
 		"transform box release",
 	)
 }
+
+@(test)
+test_damage_pen_and_crossing_marker_with_offset :: proc(t: ^testing.T) {
+	for tool in ([2]Tool{.Pen, .Marker}) {
+		s := test_state(300, 300)
+		for &p in s.image.data {
+			p = 0xFF80_8080
+		}
+		s.selection = {0, 0, 300, 300}
+		// Pre-existing shape with non-zero offset so both offset and live drawing are exercised.
+		append(&s.points, Point{20, 20}, Point{80, 20})
+		append(
+			&s.shapes,
+			Shape {
+				kind = Pen_Shape{first = 0, count = 2},
+				style = Style{color = PALETTE[1], width = 6},
+				offset = {15, 25},
+				alive = true,
+			},
+		)
+		append(&s.order, Shape_Id(0))
+		rebuild_layer(&s, {0, 0, 300, 300})
+
+		s.tool = tool
+		update(&s, []Event{Pointer_Button{pos = {60, 120}, pressed = true}})
+		for i in 1 ..= 50 {
+			// Loop back across the earlier path so the stroke crosses itself.
+			p: Point
+			if i <= 25 {
+				p = {60 + f32(i) * 5, 120 + f32(i) * 2}
+			} else {
+				p = {60 + f32(50 - i) * 5, 170 - f32(i - 25) * 3}
+			}
+			expect_damage_matches_full(t, &s, []Event{Pointer_Move{pos = p}}, "stroke move")
+		}
+		expect_damage_matches_full(
+			t,
+			&s,
+			[]Event{Pointer_Button{pos = {60, 95}, pressed = false}},
+			"stroke commit",
+		)
+	}
+}
