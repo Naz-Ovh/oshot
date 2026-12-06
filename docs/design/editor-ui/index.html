@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oshot editor UI — prototype</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<!-- The fake frozen screen. In Oshot this is the capture image. -->
+<div id="desk"></div>
+
+<!-- Canvas layer: dim, selection, annotations. Receives left-button input. -->
+<div id="stage">
+	<div id="dimall" hidden></div>
+	<div id="sel">
+		<i class="h" data-h="nw"></i><i class="h" data-h="n"></i><i class="h" data-h="ne"></i>
+		<i class="h" data-h="e"></i><i class="h" data-h="se"></i><i class="h" data-h="s"></i>
+		<i class="h" data-h="sw"></i><i class="h" data-h="w"></i>
+	</div>
+	<div id="shapes"></div>
+	<svg id="outlines"></svg>
+	<div id="ring" hidden></div>
+</div>
+
+<!-- Overlay UI: everything Oshot draws on top of the canvas. -->
+<div id="ui">
+	<div id="dimlabel" class="pill"></div>
+	<div id="hud" class="panel" hidden></div>
+	<div id="toolbar" class="panel"></div>
+	<div id="symbols" class="panel" hidden></div>
+	<div id="layers" class="panel" hidden>
+		<div class="lp-head">Layers<span class="lp-count"></span><span class="sp"></span>
+			<button class="ib" data-act="close-panel" title="Close (Space)"></button></div>
+		<div class="lp-tool"></div>
+		<div class="lp-sub">Layers <span>top first · drag to reorder</span></div>
+		<div class="lp-list"></div>
+		<div class="lp-foot"></div>
+	</div>
+	<div id="wheel" hidden></div>
+	<div id="wlabel" class="pill" hidden></div>
+	<div id="tip" hidden></div>
+</div>
+
+<!-- Prototype chrome: not part of Oshot. -->
+<div id="banner">
+	<b>Oshot editor UI · prototype</b>
+	<span>Right-click <kbd>colors</kbd></span>
+	<span>Wheel <kbd>size</kbd></span>
+	<span>Space <kbd>layers</kbd></span>
+	<span><kbd>?</kbd> all keys</span>
+	<a href="../../../.agents/prompts/prompt_ui1.md" target="_blank">Implementation prompt →</a>
+</div>
+<div id="help" class="panel" hidden></div>
+<div id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="widgets.js"></script>
+<script src="transform.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

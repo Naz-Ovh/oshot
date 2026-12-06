@@ -15,6 +15,7 @@ each one builds on the code the previous ones left.
 | M7 | Settings and finish | All settings, live hotkey change, docs, release build |
 | M8 | Other Linux compositors | Sway, Hyprland, KWin, Niri without the extension |
 | M9 | Windows backend | The same editor on Windows |
+| UI1 | Editor UI redesign | Compact toolbar, color wheel, wheel sizing, badge pointers, multi-select, layers window |
 
 ## Before M1
 
