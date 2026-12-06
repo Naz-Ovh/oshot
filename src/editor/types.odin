@@ -83,12 +83,20 @@ Key_Press :: struct {
 	alt:   bool,
 }
 
+// Modifiers_Changed reports the current Shift, Ctrl and Alt key states.
+Modifiers_Changed :: struct {
+	shift: bool,
+	ctrl:  bool,
+	alt:   bool,
+}
+
 // Event is one input event handed to the editor.
 Event :: union {
 	Pointer_Move,
 	Pointer_Button,
 	Pointer_Scroll,
 	Key_Press,
+	Modifiers_Changed,
 	Text_Ready,
 	Timer_Fired,
 }

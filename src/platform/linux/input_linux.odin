@@ -63,6 +63,20 @@ input_modifiers :: proc(inp: ^Input, depressed, latched, locked, group: u32) {
 	xkb.update_mods(&inp.xkb, depressed, latched, locked, group)
 }
 
+// Emits a Modifiers_Changed event from the current xkb modifier state.
+input_emit_modifiers :: proc(inp: ^Input, events: ^[MAX_EVENTS]editor.Event, count: ^int) {
+	mods := xkb.modifiers(&inp.xkb)
+	push_event(
+		events,
+		count,
+		editor.Modifiers_Changed {
+			shift = .Shift in mods,
+			ctrl = .Ctrl in mods,
+			alt = .Alt in mods,
+		},
+	)
+}
+
 // Stores the repeat settings from the compositor.
 input_repeat_info :: proc(inp: ^Input, rate, delay: i32) {
 	inp.repeat_rate = max(rate, 0)

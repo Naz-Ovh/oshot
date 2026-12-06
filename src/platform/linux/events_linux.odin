@@ -138,6 +138,7 @@ keyboard_event :: proc(
 		return false, nil
 	case WL_KEYBOARD_EVENT_LEAVE:
 		input_set_repeat(inp, false)
+		push_event(events, count, editor.Modifiers_Changed{})
 		return false, nil
 	case WL_KEYBOARD_EVENT_MODIFIERS:
 		_ = read_uint(ev) or_return
@@ -146,6 +147,7 @@ keyboard_event :: proc(
 		locked := read_uint(ev) or_return
 		group := read_uint(ev) or_return
 		input_modifiers(inp, depressed, latched, locked, group)
+		input_emit_modifiers(inp, events, count)
 		return false, nil
 	case WL_KEYBOARD_EVENT_KEY:
 		serial := read_uint(ev) or_return

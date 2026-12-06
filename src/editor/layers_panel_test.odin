@@ -333,3 +333,25 @@ test_panel_text_runs_sync :: proc(t: ^testing.T) {
 	has_size_run := idx < len(s.panel_size_runs) && s.panel_size_runs[idx] != NO_RUN
 	testing.expect(t, has_size_run)
 }
+
+@(test)
+test_ctrl_z_then_modifiers_release_picks_only_clicked_row :: proc(t: ^testing.T) {
+	s := test_panel_state(800, 600)
+	first := test_rect(&s, {300, 10}, {340, 50})
+	second := test_rect(&s, {300, 60}, {340, 100})
+	pick_one(&s, first)
+	testing.expect(t, is_picked(&s, first))
+	update(&s, []Event{Key_Press{key = .Char, char = 'z', ctrl = true}})
+	update(&s, []Event{Modifiers_Changed{}})
+	center := test_center(panel_row_rect_for_id(&s, second))
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = center, pressed = true},
+			Pointer_Button{pos = center, pressed = false},
+		},
+	)
+	testing.expect_value(t, len(s.picked), 1)
+	testing.expect(t, is_picked(&s, second))
+	_ = first
+}

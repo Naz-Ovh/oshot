@@ -1,7 +1,9 @@
 package platform_linux
 
 import editor "../../editor"
+import "core:encoding/endian"
 import "core:testing"
+import "wayland"
 import "xkb"
 
 @(test)
@@ -127,4 +129,40 @@ test_full_batch_preserves_keyboard_shortcut :: proc(t: ^testing.T) {
 	press, ok := events[MAX_EVENTS - 1].(editor.Key_Press)
 	testing.expect(t, ok)
 	testing.expect_value(t, press.char, 's')
+}
+
+@(test)
+test_keyboard_modifiers_and_leave_emit_modifiers_changed :: proc(t: ^testing.T) {
+	inp: Input
+	if !testing.expect(t, input_init(&inp) == nil) {return}
+	defer input_destroy(&inp)
+	if !testing.expect(t, xkb.set_keymap_names(&inp.xkb, "us") == nil) {return}
+	d: Display
+	events: [MAX_EVENTS]editor.Event
+	count := 0
+
+	shift := xkb.mod_mask(&inp.xkb, "Shift")
+	body: [20]byte
+	endian.unchecked_put_u32le(body[0:4], 1)
+	endian.unchecked_put_u32le(body[4:8], shift)
+	ev := wayland.Event {
+		opcode = WL_KEYBOARD_EVENT_MODIFIERS,
+		args   = {body = body[:]},
+	}
+	stop, err := keyboard_event(&d, &inp, &ev, &events, &count)
+	testing.expect(t, !stop && err == nil)
+	testing.expect_value(t, count, 1)
+	mods, ok := events[0].(editor.Modifiers_Changed)
+	testing.expect(t, ok)
+	testing.expect(t, mods.shift && !mods.ctrl && !mods.alt)
+
+	leave_ev := wayland.Event {
+		opcode = WL_KEYBOARD_EVENT_LEAVE,
+	}
+	stop, err = keyboard_event(&d, &inp, &leave_ev, &events, &count)
+	testing.expect(t, !stop && err == nil)
+	testing.expect_value(t, count, 2)
+	cleared, ok_leave := events[1].(editor.Modifiers_Changed)
+	testing.expect(t, ok_leave)
+	testing.expect(t, !cleared.shift && !cleared.ctrl && !cleared.alt)
 }

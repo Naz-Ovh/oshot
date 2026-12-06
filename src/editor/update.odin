@@ -42,6 +42,22 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 				result.finish = finish
 				finished = true
 			}
+		case Modifiers_Changed:
+			s.shift_held = e.shift
+			s.ctrl_held = e.ctrl
+			if s.transform.active {
+				result.dirty = raster.rect_union(
+					result.dirty,
+					transform_update(s, s.pointer, s.shift_held),
+				)
+			} else if s.badge_dragging {
+				result.dirty = raster.rect_union(
+					result.dirty,
+					badge_move(s, s.pointer, s.shift_held),
+				)
+			} else if s.marquee.active {
+				result.dirty = raster.rect_union(result.dirty, marquee_update(s, s.pointer))
+			}
 		case Text_Ready:
 			old_dirty := text_ready_dirty(s, e)
 			apply_text_ready(s, e)

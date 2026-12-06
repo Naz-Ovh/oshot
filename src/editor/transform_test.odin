@@ -465,3 +465,60 @@ test_text_size_scales_on_resize :: proc(t: ^testing.T) {
 	undo(&s)
 	testing.expect_value(t, s.shapes[0].style.width, before)
 }
+
+@(test)
+test_modifiers_changed_shift_select_adds_shape :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = raster.Rect{0, 0, 400, 400}
+	first := test_rect(&s, {20, 20}, {80, 80})
+	second := test_rect(&s, {140, 20}, {200, 80})
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {25, 20}, pressed = true},
+			Pointer_Button{pos = {25, 20}, pressed = false},
+		},
+	)
+	testing.expect_value(t, len(s.picked), 1)
+	testing.expect(t, is_picked(&s, first))
+	update(
+		&s,
+		[]Event {
+			Modifiers_Changed{shift = true},
+			Pointer_Button{pos = {145, 20}, pressed = true},
+			Pointer_Button{pos = {145, 20}, pressed = false},
+		},
+	)
+	testing.expect_value(t, len(s.picked), 2)
+	testing.expect(t, is_picked(&s, first) && is_picked(&s, second))
+}
+
+@(test)
+test_modifiers_changed_shift_during_corner_resize :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = raster.Rect{0, 0, 400, 400}
+	_ = test_rect(&s, {20, 20}, {120, 70})
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {25, 20}, pressed = true},
+			Pointer_Button{pos = {25, 20}, pressed = false},
+		},
+	)
+	se := test_se_point(&s, 0, 0)
+	// Drag SE unevenly, then press Shift: aspect ratio (2:1) must snap immediately.
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = se, pressed = true},
+			Pointer_Move{pos = {se[0] + 40, se[1] + 80}},
+		},
+	)
+	r_free := shape_bounds(&s, 0)
+	testing.expect(t, r_free.w != r_free.h * 2)
+	res := update(&s, []Event{Modifiers_Changed{shift = true}})
+	testing.expect(t, !raster.rect_empty(res.dirty))
+	rect := s.shapes[0].kind.(Rect_Shape)
+	testing.expect_value(t, rect.b[0] - rect.a[0], (rect.b[1] - rect.a[1]) * 2)
+	update(&s, []Event{Pointer_Button{pos = {se[0] + 40, se[1] + 80}, pressed = false}})
+}
