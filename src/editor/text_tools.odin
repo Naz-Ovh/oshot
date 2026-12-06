@@ -22,11 +22,11 @@ press_text :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) 
 // Starts a new text shape at p and begins typing.
 @(private)
 new_text_at :: proc(s: ^State, p: Point) -> raster.Rect {
-	size := s.sizes[.Text] * s.ui_scale
-	run := new_run(s, "", size, s.style.color)
+	size := tool_size_px(s, .Text)
+	run := new_run(s, "", size, s.color)
 	shape := Shape {
 		kind = Text_Shape{run = run, pos = p},
-		style = Style{color = s.style.color, width = size},
+		style = Style{color = s.color, width = size},
 		alive = true,
 		seq = next_seq(s, .Text),
 	}
@@ -204,12 +204,12 @@ type_delete_word :: proc(s: ^State) -> raster.Rect {
 // Places the next numbered badge centered at p and starts a tip drag.
 press_badge :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	number := next_badge_number(s)
-	width := s.sizes[.Badge] * s.ui_scale
-	color := badge_number_color(s.style.color)
+	width := tool_size_px(s, .Badge)
+	color := badge_number_color(s.color)
 	run := new_run(s, int_text(number), width * 0.55, color)
 	shape := Shape {
 		kind = Badge_Shape{run = run, center = p, number = number},
-		style = Style{color = s.style.color, width = width},
+		style = Style{color = s.color, width = width},
 		alive = true,
 		seq = next_seq(s, .Badge),
 	}
@@ -230,10 +230,10 @@ place_symbol :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish
 	}
 	size := s.sizes[.Symbol] * s.ui_scale
 	symbols := SYMBOLS
-	run := new_run(s, symbols[s.symbol_index], size, s.style.color)
+	run := new_run(s, symbols[s.symbol_index], size, s.color)
 	shape := Shape {
 		kind = Text_Shape{run = run, pos = p, symbol = true},
-		style = Style{color = s.style.color, width = size},
+		style = Style{color = s.color, width = size},
 		alive = true,
 		seq = next_seq(s, .Symbol),
 	}

@@ -41,7 +41,7 @@ test_apply_settings_to_state :: proc(t: ^testing.T) {
 		tool  = "blur",
 	}
 	apply_settings(&state, cfg)
-	testing.expect_value(t, state.style.color, u32(0xFF00FF00))
-	testing.expect_value(t, state.style.width, f32(20))
+	testing.expect_value(t, state.color, u32(0xFF00FF00))
+	testing.expect_value(t, state.sizes[.Rect], f32(10))
 	testing.expect_value(t, state.tool, Tool.Blur)
 }

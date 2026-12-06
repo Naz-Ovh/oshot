@@ -187,3 +187,136 @@ test_hud_preview_dot_differs_between_rungs :: proc(t: ^testing.T) {
 		testing.expectf(t, d1 > d0, "kind %v rungs 0..1 did not grow: %f vs %f", kind, d0, d1)
 	}
 }
+
+@(test)
+test_live_marker_width_and_bounds_match_committed :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.ui_scale = 2
+	s.selection = {0, 0, 400, 400}
+	s.tool = .Marker
+	s.sizes[.Marker] = 22
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {40, 40}, pressed = true},
+			Pointer_Move{pos = {120, 80}},
+		},
+	)
+	live := live_shape(&s)
+	testing.expect_value(t, live.style.width, 22 * s.ui_scale)
+	lb := live_bounds(&s)
+	update(&s, []Event{Pointer_Button{pos = {120, 80}, pressed = false}})
+	testing.expect_value(t, len(s.shapes), 1)
+	testing.expect_value(t, s.shapes[0].style.width, 22 * s.ui_scale)
+	testing.expect_value(t, shape_bounds(&s, 0), lb)
+}
+
+@(test)
+test_switching_pen_to_marker_uses_marker_size_immediately :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = {0, 0, 400, 400}
+	s.tool = .Pen
+	s.sizes[.Pen] = 22
+	update(&s, []Event{Key_Press{key = .Char, char = 'm'}})
+	testing.expect_value(t, s.tool, Tool.Marker)
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {40, 40}, pressed = true},
+			Pointer_Move{pos = {100, 60}},
+		},
+	)
+	testing.expect_value(t, live_shape(&s).style.width, SIZE_DEFAULT[.Marker] * s.ui_scale)
+}
+
+@(test)
+test_wheel_during_marker_drag_updates_live_and_committed_width :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = {0, 0, 400, 400}
+	s.tool = .Marker
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {40, 40}, pressed = true},
+			Pointer_Move{pos = {100, 60}},
+		},
+	)
+	before := live_shape(&s).style.width
+	res := update(&s, []Event{Pointer_Scroll{pos = {100, 60}, steps = 1}})
+	after_live := live_shape(&s).style.width
+	testing.expect(t, after_live > before)
+	testing.expect(t, !raster.rect_empty(res.dirty))
+	update(&s, []Event{Pointer_Button{pos = {100, 60}, pressed = false}})
+	testing.expect_value(t, s.shapes[0].style.width, after_live)
+}
+
+@(test)
+test_recolor_picked_keeps_each_shape_width_and_undoes_together :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = {0, 0, 400, 400}
+	// Commit a Rect (width 4) and a Marker (width 20).
+	s.tool = .Rectangle
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {20, 20}, pressed = true},
+			Pointer_Move{pos = {80, 60}},
+			Pointer_Button{pos = {80, 60}, pressed = false},
+		},
+	)
+	s.tool = .Marker
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {120, 40}, pressed = true},
+			Pointer_Move{pos = {180, 40}},
+			Pointer_Button{pos = {180, 40}, pressed = false},
+		},
+	)
+	testing.expect_value(t, len(s.shapes), 2)
+	old_c0 := s.shapes[0].style.color
+	old_c1 := s.shapes[1].style.color
+	w0 := s.shapes[0].style.width
+	w1 := s.shapes[1].style.width
+	testing.expect(t, w0 != w1)
+
+	update(&s, []Event{Key_Press{key = .Char, char = 'a', ctrl = true}})
+	testing.expect_value(t, len(s.picked), 2)
+	update(&s, []Event{Key_Press{key = .Char, char = '3'}})
+	testing.expect_value(t, s.shapes[0].style.color, PALETTE[2])
+	testing.expect_value(t, s.shapes[1].style.color, PALETTE[2])
+	testing.expect_value(t, s.shapes[0].style.width, w0)
+	testing.expect_value(t, s.shapes[1].style.width, w1)
+
+	undo(&s)
+	testing.expect_value(t, s.shapes[0].style.color, old_c0)
+	testing.expect_value(t, s.shapes[1].style.color, old_c1)
+	testing.expect_value(t, s.shapes[0].style.width, w0)
+	testing.expect_value(t, s.shapes[1].style.width, w1)
+}
+
+@(test)
+test_picking_shape_updates_color_not_sizes :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = {0, 0, 400, 400}
+	append(
+		&s.shapes,
+		Shape {
+			kind = Rect_Shape{a = {20, 20}, b = {80, 80}},
+			style = Style{color = PALETTE[4], width = 12},
+			alive = true,
+		},
+	)
+	append(&s.order, Shape_Id(0))
+	sizes_before := s.sizes
+	s.tool = .Select
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {25, 20}, pressed = true},
+			Pointer_Button{pos = {25, 20}, pressed = false},
+		},
+	)
+	testing.expect_value(t, s.color, PALETTE[4])
+	testing.expect_value(t, s.sizes, sizes_before)
+}

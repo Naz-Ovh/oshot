@@ -76,7 +76,6 @@ step_size :: proc(s: ^State, steps: i32) -> raster.Rect {
 			return {}
 		}
 		s.sizes[first_kind] = first_next
-		s.style.width = first_next * s.ui_scale
 		hud_limit := Hud_Limit.None
 		if limit_hit {
 			hud_limit = .Max if steps > 0 else .Min
@@ -87,9 +86,13 @@ step_size :: proc(s: ^State, steps: i32) -> raster.Rect {
 	if target.shapes {
 		dirty = step_shape_size(s, target.shape, steps, target.kind)
 	}
+	live_drawing := s.drawing.kind != .Select
+	before_live := live_bounds(s) if live_drawing else raster.Rect{}
 	// The resized kind also updates that kind's tool size.
 	s.sizes[target.kind] = next
-	s.style.width = next * s.ui_scale
+	if live_drawing {
+		dirty = raster.rect_union(dirty, raster.rect_union(before_live, live_bounds(s)))
+	}
 	hud_show(s, target.kind, next, target.count, limit)
 	return dirty
 }

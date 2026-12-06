@@ -70,7 +70,7 @@ test_wheel_click_picks_and_closes :: proc(t: ^testing.T) {
 	target := wheel_point(&s, false, 0)
 	update(&s, []Event{Pointer_Button{pos = target, pressed = true, button = .Left}})
 	testing.expect(t, !s.wheel.open)
-	testing.expect_value(t, s.style.color, u32(0xFFE5_7373))
+	testing.expect_value(t, s.color, u32(0xFFE5_7373))
 }
 
 @(test)
@@ -83,7 +83,7 @@ test_wheel_right_drag_release_picks :: proc(t: ^testing.T) {
 	update(&s, []Event{Pointer_Move{pos = target}})
 	update(&s, []Event{Pointer_Button{pos = target, pressed = false, button = .Right}})
 	testing.expect(t, !s.wheel.open)
-	testing.expect_value(t, s.style.color, u32(0xFFE5_3935))
+	testing.expect_value(t, s.color, u32(0xFFE5_3935))
 }
 
 @(test)

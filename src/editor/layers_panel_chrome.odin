@@ -172,7 +172,7 @@ draw_panel_tool :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		f32(middle_r.x + middle_r.w),
 		f32(color_row.y + color_row.h),
 	}
-	raster.fill_round_rect(target, origin, sw, 6 * scale, s.style.color)
+	raster.fill_round_rect(target, origin, sw, 6 * scale, s.color)
 	raster.stroke_round_rect(target, origin, sw, 6 * scale, f32(ui_size(1, scale)), 0x40FF_FFFF)
 	panel_draw_run(
 		s,

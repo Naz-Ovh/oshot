@@ -210,7 +210,7 @@ panel_release :: proc(s: ^State) -> raster.Rect {
 		} else {
 			pick_one(s, d.id)
 			if shape := shape_mut(s, d.id); shape != nil {
-				s.style = shape.style
+				s.color = shape.style.color
 			}
 		}
 		return grow_ui(s, panel_rect(s))

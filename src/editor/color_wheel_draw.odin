@@ -110,8 +110,8 @@ draw_wheel_ring :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, outer:
 		my := cy + math.sin(mid) * rm
 		if custom {
 			draw_wheel_plus(s, target, origin, {mx, my})
-		} else if wheel_slot(outer, i).hex == s.style.color {
-			dot := WHEEL_CURRENT_DOT_DARK if luminance(s.style.color) > 0.5 else 0xFFFF_FFFF
+		} else if wheel_slot(outer, i).hex == s.color {
+			dot := WHEEL_CURRENT_DOT_DARK if luminance(s.color) > 0.5 else 0xFFFF_FFFF
 			draw_wheel_dot(s, target, origin, {mx, my}, dot)
 		}
 	}
@@ -166,8 +166,8 @@ draw_wheel_hover :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	draw_sector_outline(s, target, origin, {cx, cy}, r0 + WHEEL_GAP * scale, rr, a0, a1)
 	mid := (a0 + a1) / 2
 	rm := (r0 + r1) / 2
-	if wheel_slot(outer, i).hex == s.style.color {
-		dot := WHEEL_CURRENT_DOT_DARK if luminance(s.style.color) > 0.5 else 0xFFFF_FFFF
+	if wheel_slot(outer, i).hex == s.color {
+		dot := WHEEL_CURRENT_DOT_DARK if luminance(s.color) > 0.5 else 0xFFFF_FFFF
 		draw_wheel_dot(s, target, origin, {cx + math.cos(mid) * rm, cy + math.sin(mid) * rm}, dot)
 	}
 }
@@ -237,7 +237,7 @@ draw_wheel_center :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	scale := s.ui_scale
 	cx := s.wheel.center[0]
 	cy := s.wheel.center[1]
-	color := s.style.color
+	color := s.color
 	if s.wheel.hover_ok && !s.wheel.hover.center && !s.wheel.hover.custom {
 		color = wheel_slot(s.wheel.hover.ring, s.wheel.hover.index).hex
 	}

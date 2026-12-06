@@ -249,7 +249,7 @@ press_select :: proc(s: ^State, p: Point) -> raster.Rect {
 		if !is_picked(s, hit) {
 			dirty = raster.rect_union(dirty, transform_dirty_rect(s))
 			pick_one(s, hit)
-			s.style = s.shapes[int(u32(hit))].style
+			s.color = s.shapes[int(u32(hit))].style.color
 		}
 		begin_move(s, p)
 		return raster.rect_union(dirty, transform_dirty_rect(s))

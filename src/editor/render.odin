@@ -105,7 +105,7 @@ overlay_margin :: proc "contextless" (r: raster.Rect) -> raster.Rect {
 live_shape :: proc(s: ^State) -> Shape {
 	k := s.drawing
 	shape := Shape {
-		style = s.style,
+		style = Style{color = s.color, width = tool_size_px(s, k.kind)},
 		alive = true,
 	}
 	switch k.kind {

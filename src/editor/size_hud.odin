@@ -82,7 +82,7 @@ hud_set_texts :: proc(s: ^State) {
 			s.hud.preview_run,
 			glyph,
 			min(s.hud.value, 22) * s.ui_scale,
-			s.style.color,
+			s.color,
 		)
 	}
 }

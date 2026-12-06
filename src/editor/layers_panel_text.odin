@@ -122,7 +122,7 @@ sync_panel_texts :: proc(s: ^State) {
 		s.panel_label_run = hud_run(s, s.panel_label_run, "", 12.5 * scale, muted)
 		s.panel_value_run = hud_run(s, s.panel_value_run, "", 12.5 * scale, fg)
 	}
-	s.panel_hex_run = hud_run(s, s.panel_hex_run, hex_text(s.style.color), 12.5 * scale, fg)
+	s.panel_hex_run = hud_run(s, s.panel_hex_run, hex_text(s.color), 12.5 * scale, fg)
 	// Per-shape rows.
 	for id in s.order {
 		shape := shape_mut(s, id)

@@ -150,7 +150,7 @@ draw_style_chip :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, cell: 
 	cy := f32(cell.y) + f32(cell.h) / 2
 	scale := s.ui_scale
 	ring := max(f32(1.5), 1.5 * scale)
-	raster.fill_circle(target, origin, {cx, cy}, f32(d) / 2, s.style.color)
+	raster.fill_circle(target, origin, {cx, cy}, f32(d) / 2, s.color)
 	raster.stroke_circle(target, origin, {cx, cy}, f32(d) / 2, ring, 0x66FF_FFFF)
 }
 

@@ -23,13 +23,13 @@ select_color :: proc(s: ^State, index: int) -> raster.Rect {
 
 // Applies a color as current, restyling the picked shapes or the text being typed.
 apply_color :: proc(s: ^State, color: u32) -> raster.Rect {
-	s.style.color = color
+	s.color = color
 	if s.typed.active {
 		index := int(u32(s.typed.shape))
 		if index < len(s.shapes) {
 			if ts, is_text := s.shapes[index].kind.(Text_Shape); is_text {
 				before := shape_bounds_value(s, &s.shapes[index])
-				set_run_style(s, ts.run, s.sizes[.Text] * s.ui_scale, color)
+				set_run_style(s, ts.run, tool_size_px(s, .Text), color)
 				after := shape_bounds_value(s, &s.shapes[index])
 				dirty := raster.rect_union(before, after)
 				rebuild_layer(s, dirty)
@@ -38,7 +38,7 @@ apply_color :: proc(s: ^State, color: u32) -> raster.Rect {
 		}
 		return {}
 	}
-	return restyle_picked(s, Style{color = color, width = s.style.width})
+	return restyle_picked(s, color)
 }
 
 // set_color applies a picked color as one undo step: the text being typed, or the picked shapes.
@@ -46,8 +46,8 @@ set_color :: proc(s: ^State, color: u32) -> raster.Rect {
 	return apply_color(s, color)
 }
 
-// restyle_picked applies a style to every picked shape as one undo step.
-restyle_picked :: proc(s: ^State, style: Style) -> raster.Rect {
+// restyle_picked applies a color to every picked shape as one undo step, keeping each width.
+restyle_picked :: proc(s: ^State, color: u32) -> raster.Rect {
 	if len(s.picked) == 0 {
 		return {}
 	}
@@ -60,19 +60,20 @@ restyle_picked :: proc(s: ^State, style: Style) -> raster.Rect {
 			continue
 		}
 		old := shape.style
-		if old == style {
+		if old.color == color {
 			continue
 		}
+		after := Style{color = color, width = old.width}
 		before := shape_bounds(s, id)
-		shape.style = style
-		push_edit_direct(s, Edit_Style{id = id, before = old, after = style})
+		shape.style = after
+		push_edit_direct(s, Edit_Style{id = id, before = old, after = after})
 		members += 1
 		sync_shape_run(s, shape)
 		if is_effect(shape) {
 			effect_recompute(s, id)
 		}
-		after := shape_bounds(s, id)
-		d := raster.rect_union(before, after)
+		after_bounds := shape_bounds(s, id)
+		d := raster.rect_union(before, after_bounds)
 		rebuild_layer(s, d)
 		dirty = raster.rect_union(dirty, d)
 	}
@@ -85,31 +86,11 @@ restyle_picked :: proc(s: ^State, style: Style) -> raster.Rect {
 	return grow_ui(s, dirty)
 }
 
-// Applies a full style as current, and to the picked shapes if any (recorded in history).
+// Applies a color as current, and to the picked shapes if any (recorded in history).
 @(private)
-apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
-	s.style = style
-	return restyle_picked(s, style)
-}
-
-// Restyles one shape and records an Edit_Style; returns the dirty rect.
-restyle_shape :: proc(s: ^State, id: Shape_Id, style: Style) -> raster.Rect {
-	shape := shape_mut(s, id)
-	if shape == nil || !shape.alive {
-		return {}
-	}
-	before := shape_bounds(s, id)
-	old := shape.style
-	shape.style = style
-	push_edit(s, Edit_Style{id = id, before = old, after = style})
-	sync_shape_run(s, shape)
-	if is_effect(shape) {
-		effect_recompute(s, id)
-	}
-	after := shape_bounds(s, id)
-	dirty := raster.rect_union(before, after)
-	rebuild_layer(s, dirty)
-	return grow_ui(s, dirty)
+apply_style :: proc(s: ^State, color: u32) -> raster.Rect {
+	s.color = color
+	return restyle_picked(s, color)
 }
 
 // Sets a shape's run size and color to match its current style.
@@ -256,7 +237,7 @@ append_point :: proc(s: ^State, p: Point) -> raster.Rect {
 tool_size_px :: proc "contextless" (s: ^State, tool: Tool) -> f32 {
 	kind, ok := size_kind_for_tool(tool)
 	if !ok {
-		return s.style.width
+		return 0
 	}
 	return s.sizes[kind] * s.ui_scale
 }
@@ -364,7 +345,7 @@ commit_shape :: proc(s: ^State, kind: Shape_Kind) -> raster.Rect {
 	size_kind := size_kind_for_shape(kind)
 	shape := Shape {
 		kind = kind,
-		style = Style{color = s.style.color, width = s.sizes[size_kind] * s.ui_scale},
+		style = Style{color = s.color, width = s.sizes[size_kind] * s.ui_scale},
 		alive = true,
 		seq = next_seq(s, size_kind),
 	}

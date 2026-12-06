@@ -173,7 +173,7 @@ State :: struct {
 	mask:                    raster.Mask, // image-sized, zeroed
 	layer:                   raster.Pixels, // image-sized, premultiplied, zeroed
 	tool:                    Tool,
-	style:                   Style,
+	color:                   u32, // current straight 0xAARRGGBB color
 	sizes:                   [Size_Kind]f32, // logical sizes per kind
 	order:                   [dynamic]Shape_Id, // draw order, bottom to top
 	picked:                  [dynamic]Shape_Id, // picked shapes, no duplicates

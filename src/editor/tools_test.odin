@@ -64,7 +64,7 @@ test_delete_selected_shape :: proc(t: ^testing.T) {
 test_color_key_changes_style :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	update(&s, []Event{Key_Press{key = .Char, char = '3'}})
-	testing.expect_value(t, s.style.color, PALETTE[2])
+	testing.expect_value(t, s.color, PALETTE[2])
 }
 
 @(test)

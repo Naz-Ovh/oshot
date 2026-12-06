@@ -7,7 +7,10 @@ import "core:testing"
 
 // Adds a line shape directly and returns its id.
 test_line :: proc(s: ^State, a, b: Point) -> Shape_Id {
-	append(&s.shapes, Shape{kind = Line_Shape{a = a, b = b}, style = s.style, alive = true})
+	append(
+		&s.shapes,
+		Shape{kind = Line_Shape{a = a, b = b}, style = {color = s.color, width = 4}, alive = true},
+	)
 	id := Shape_Id(u32(len(s.shapes) - 1))
 	append(&s.order, id)
 	return id
@@ -370,7 +373,14 @@ test_resize_shift_aspect_and_group_undo :: proc(t: ^testing.T) {
 test_pen_resize_keeps_old_range :: proc(t: ^testing.T) {
 	s := test_state(400, 400)
 	append(&s.points, Point{10, 10}, Point{50, 10}, Point{50, 50})
-	append(&s.shapes, Shape{kind = Pen_Shape{first = 0, count = 3}, style = s.style, alive = true})
+	append(
+		&s.shapes,
+		Shape {
+			kind = Pen_Shape{first = 0, count = 3},
+			style = {color = s.color, width = 4},
+			alive = true,
+		},
+	)
 	append(&s.order, Shape_Id(0))
 	pick_one(&s, Shape_Id(0))
 	old_count := len(s.points)

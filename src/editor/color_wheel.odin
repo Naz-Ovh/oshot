@@ -180,7 +180,7 @@ wheel_update_label :: proc(s: ^State) {
 		return
 	}
 	name: string
-	hex := s.style.color
+	hex := s.color
 	if s.wheel.hover_ok && !s.wheel.hover.center {
 		if s.wheel.hover.custom {
 			name = "Custom color"
@@ -190,7 +190,7 @@ wheel_update_label :: proc(s: ^State) {
 			hex = slot.hex
 		}
 	} else {
-		name = wheel_color_name(s.style.color)
+		name = wheel_color_name(s.color)
 	}
 	text := concat3(name, " · ", hex_text(hex))
 	run := &s.runs[int(u32(s.wheel.label_run))]

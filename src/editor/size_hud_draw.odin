@@ -67,9 +67,9 @@ draw_hud_preview :: proc(
 	case .Rect, .Ellipse, .Line, .Arrow, .Pen, .Marker:
 		d := hud_dot_diameter(kind, size, s.ui_scale)
 		cx := f32(layout.preview_x) + f32(slot) / 2
-		color := s.style.color
+		color := s.color
 		if kind == .Marker {
-			color = (s.style.color & 0x00FF_FFFF) | 0xB300_0000
+			color = (s.color & 0x00FF_FFFF) | 0xB300_0000
 		}
 		raster.fill_circle(target, origin, {cx, f32(mid_y)}, d / 2, color)
 	case .Text, .Symbol:
@@ -87,7 +87,7 @@ draw_hud_preview :: proc(
 	case .Badge:
 		d := hud_dot_diameter(kind, size, s.ui_scale)
 		cx := f32(layout.preview_x) + f32(slot) / 2
-		raster.fill_circle(target, origin, {cx, f32(mid_y)}, d / 2, s.style.color)
+		raster.fill_circle(target, origin, {cx, f32(mid_y)}, d / 2, s.color)
 	case .Blur, .Pixelate:
 		box := raster.Rect {
 			layout.preview_x,

@@ -15,7 +15,7 @@ test_blur_commit_computes_cache :: proc(t: ^testing.T) {
 	s := test_state(80, 80)
 	fill_image(&s, 0xFF33_6699)
 	s.tool = .Blur
-	s.style.width = 4 * s.ui_scale
+	s.sizes[.Blur] = 4
 	update(&s, []Event{Pointer_Button{pos = {10, 10}, pressed = true}})
 	update(&s, []Event{Pointer_Move{pos = {40, 40}}})
 	update(&s, []Event{Pointer_Button{pos = {40, 40}, pressed = false}})
@@ -37,7 +37,7 @@ test_pixelate_commit_computes_cache :: proc(t: ^testing.T) {
 	s := test_state(80, 80)
 	fill_image(&s, 0xFF20_4060)
 	s.tool = .Pixelate
-	s.style.width = 4 * s.ui_scale
+	s.sizes[.Pixelate] = 4
 	update(&s, []Event{Pointer_Button{pos = {5, 5}, pressed = true}})
 	update(&s, []Event{Pointer_Move{pos = {35, 35}}})
 	update(&s, []Event{Pointer_Button{pos = {35, 35}, pressed = false}})
@@ -62,7 +62,7 @@ test_effect_recompute_on_move :: proc(t: ^testing.T) {
 	s := test_state(80, 80)
 	fill_image(&s, 0xFF33_6699)
 	s.tool = .Blur
-	s.style.width = 4 * s.ui_scale
+	s.sizes[.Blur] = 4
 	update(&s, []Event{Pointer_Button{pos = {10, 10}, pressed = true}})
 	update(&s, []Event{Pointer_Move{pos = {40, 40}}})
 	update(&s, []Event{Pointer_Button{pos = {40, 40}, pressed = false}})
@@ -80,7 +80,7 @@ test_effect_draw_copies_cache :: proc(t: ^testing.T) {
 	s := test_state(80, 80)
 	fill_image(&s, 0xFF33_6699)
 	s.tool = .Pixelate
-	s.style.width = 4 * s.ui_scale
+	s.sizes[.Pixelate] = 4
 	update(&s, []Event{Pointer_Button{pos = {10, 10}, pressed = true}})
 	update(&s, []Event{Pointer_Move{pos = {30, 30}}})
 	update(&s, []Event{Pointer_Button{pos = {30, 30}, pressed = false}})

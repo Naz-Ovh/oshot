@@ -32,10 +32,7 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	s.panel_empty1_run = NO_RUN
 	s.panel_empty2_run = NO_RUN
 	s.hover_shape = NO_SHAPE
-	s.style = Style {
-		color = PALETTE[0],
-		width = SIZE_DEFAULT[.Rect] * s.ui_scale,
-	}
+	s.color = PALETTE[0]
 	s.undo_stack = make([dynamic]Edit, 0, 128, allocator) or_return
 	s.redo_stack = make([dynamic]Edit, 0, 128, allocator) or_return
 	for kind in Size_Kind {
