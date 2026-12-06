@@ -126,3 +126,21 @@ test_tooltip_timer_arms_and_hides :: proc(t: ^testing.T) {
 	testing.expect(t, !s.tooltip.visible)
 	testing.expect_value(t, away.timers[.Tooltip].action, Timer_Action.Cancel)
 }
+
+@(test)
+test_ellipse_icon_is_oval :: proc(t: ^testing.T) {
+	buf := make([]u32, 20 * 20, context.temp_allocator)
+	target := raster.Pixels {
+		data   = buf,
+		width  = 20,
+		height = 20,
+		stride = 20,
+	}
+	draw_icon(target, {0, 0}, raster.Rect{0, 0, 20, 20}, "ellipse", 0xFFFF_FFFF)
+	// Top edge (ry = 5.5 -> y = 4.5) and left edge (rx = 6.75 -> x = 3.25) are painted.
+	testing.expect(t, buf[4 * 20 + 10] != 0)
+	testing.expect(t, buf[10 * 20 + 3] != 0)
+	// Circle of r = 6.75 would paint y = 3.25 strongly; an ellipse with ry = 5.5 is dimmer/empty outside.
+	testing.expect(t, buf[2 * 20 + 10] == 0)
+	testing.expect(t, buf[4 * 20 + 10] > buf[3 * 20 + 10])
+}
