@@ -27,6 +27,9 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	s.hud.limit_run = NO_RUN
 	s.hud.preview_run = NO_RUN
 	s.coalesce.id = NO_SHAPE
+	s.tooltip.label_run = NO_RUN
+	s.tooltip.key_run = NO_RUN
+	s.hover = .None
 	return nil
 }
 

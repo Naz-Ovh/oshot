@@ -14,6 +14,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	old_caret := caret_rect(s)
 	old_hud := size_hud_rect(s)
 	old_ring := pointer_ring_rect(s)
+	old_tooltip := tooltip_rect(s)
 	s.hud.changed = false
 	finished := false
 	for ev in events {
@@ -53,6 +54,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			case .Hud:
 				result.dirty = raster.rect_union(result.dirty, hud_hide(s))
 			case .Tooltip:
+				result.dirty = raster.rect_union(result.dirty, tooltip_fired(s))
 			}
 		}
 	}
@@ -106,6 +108,16 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			action = .Cancel,
 		}
 	}
+	// Dirty a tooltip that moved, appeared or disappeared, and drive its timer.
+	if old_tooltip != tooltip_rect(s) {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(grow_ui(s, old_tooltip), grow_ui(s, tooltip_rect(s))),
+		)
+	}
+	tooltip_change, tooltip_dirty := tooltip_timer_request(s)
+	result.timers[.Tooltip] = tooltip_change
+	result.dirty = raster.rect_union(result.dirty, tooltip_dirty)
 	result.text_requests = collect_requests(s)
 	return
 }
@@ -165,21 +177,43 @@ compute_cursor :: proc(s: ^State) -> Cursor {
 // Handles a pointer move; returns the dirty rect.
 pointer_move :: proc(s: ^State, e: Pointer_Move) -> raster.Rect {
 	s.pointer = e.pos
+	dirty := hover_update(s, e.pos)
 	if s.shape_dragging {
-		return move_selected_shape(s, e.pos)
+		return raster.rect_union(dirty, move_selected_shape(s, e.pos))
 	}
 	if s.drawing.kind != .Select {
 		if s.drawing.kind == .Pen || s.drawing.kind == .Marker {
-			return append_point(s, e.pos)
+			return raster.rect_union(dirty, append_point(s, e.pos))
 		}
 		previous := live_bounds(s)
 		s.drawing.b = e.pos
-		return raster.rect_union(previous, live_bounds(s))
+		return raster.rect_union(dirty, raster.rect_union(previous, live_bounds(s)))
 	}
 	if s.drag.active {
-		return drag_update(s)
+		return raster.rect_union(dirty, drag_update(s))
 	}
-	return {}
+	return dirty
+}
+
+// hover_update tracks the hovered toolbar button; returns the dirty rect of the change.
+@(private)
+hover_update :: proc(s: ^State, p: Point) -> raster.Rect {
+	next := toolbar_hit(s, p)
+	if next == s.hover {
+		return {}
+	}
+	previous := s.hover
+	s.hover = next
+	dirty: raster.Rect
+	if previous != .None {
+		dirty = raster.rect_union(dirty, toolbar_button_rect(s, previous))
+	}
+	if next != .None {
+		dirty = raster.rect_union(dirty, toolbar_button_rect(s, next))
+	}
+	// The tooltip hides whenever the pointer moves to a different button or leaves.
+	dirty = raster.rect_union(dirty, tooltip_move(s, next))
+	return dirty
 }
 
 // Handles a left-button press or release; returns the dirty rect and any finish.
@@ -485,6 +519,8 @@ char_key :: proc(s: ^State, e: Key_Press) -> raster.Rect {
 		return step_size(s, -1)
 	case ']':
 		return step_size(s, 1)
+	case 's':
+		return toggle_symbols(s)
 	case '1' ..= '8':
 		return select_color(s, int(e.char - '1'))
 	}

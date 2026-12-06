@@ -96,8 +96,17 @@ draw_symbols :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	if raster.rect_empty(r) {
 		return
 	}
-	local := raster.Rect{r.x - origin[0], r.y - origin[1], r.w, r.h}
-	raster.fill_rect(target, local, 0xF020_2124)
+	scale := s.ui_scale
+	r0 := [4]f32{f32(r.x), f32(r.y), f32(r.x + r.w), f32(r.y + r.h)}
+	raster.fill_round_rect(target, origin, r0, TOOLBAR_RADIUS * scale, TOOLBAR_BG)
+	raster.stroke_round_rect(
+		target,
+		origin,
+		r0,
+		TOOLBAR_RADIUS * scale,
+		f32(ui_size(1, s.ui_scale)),
+		TOOLBAR_EDGE,
+	)
 	cell := i32(32 * s.ui_scale)
 	gap := i32(6 * s.ui_scale)
 	pad := i32(6 * s.ui_scale)
@@ -105,19 +114,25 @@ draw_symbols :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		col := i32(i % 6)
 		row := i32(i / 6)
 		box := raster.Rect {
-			local.x + pad + col * (cell + gap),
-			local.y + pad + row * (cell + gap),
+			r.x + pad + col * (cell + gap),
+			r.y + pad + row * (cell + gap),
 			cell,
 			cell,
 		}
+		hovered := point_in(box, s.pointer)
+		if hovered {
+			b0 := [4]f32{f32(box.x), f32(box.y), f32(box.x + box.w), f32(box.y + box.h)}
+			raster.fill_round_rect(target, origin, b0, 8 * scale, TOOLBAR_HOVER_BG)
+		}
 		if i == s.symbol_index {
-			raster.stroke_rect(target, box, max(2, i32(2 * s.ui_scale)), 0xFFFF_FFFF)
+			b0 := [4]f32{f32(box.x), f32(box.y), f32(box.x + box.w), f32(box.y + box.h)}
+			raster.fill_round_rect(target, origin, b0, 8 * scale, TOOLBAR_ACTIVE_BG)
 		}
 		run := s.symbol_picker.runs[i]
 		if int(u32(run)) < len(s.runs) && len(s.runs[int(u32(run))].bitmap.data) > 0 {
 			bm := s.runs[int(u32(run))].bitmap
-			x := box.x + (box.w - bm.width) / 2
-			y := box.y + (box.h - bm.height) / 2
+			x := box.x + (box.w - bm.width) / 2 - origin[0]
+			y := box.y + (box.h - bm.height) / 2 - origin[1]
 			raster.blit_over(target, x, y, bm)
 		}
 	}

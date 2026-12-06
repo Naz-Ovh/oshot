@@ -51,24 +51,38 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 	if !raster.rect_empty(raster.rect_intersect(grow_ui(s, shape_bounds(s, s.selected)), source)) {
 		draw_selected_box(s, target, origin)
 	}
-	if !raster.rect_empty(raster.rect_intersect(size_label_rect(s), source)) {
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(size_label_rect(s)), source)) {
 		draw_size_label(s, target, origin)
 	}
 	if !raster.rect_empty(raster.rect_intersect(caret_rect(s), source)) {
 		draw_caret(s, target, origin)
 	}
-	if !raster.rect_empty(raster.rect_intersect(toolbar_rect(s), source)) {
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(toolbar_rect(s)), source)) {
 		draw_toolbar(s, target, origin)
 	}
-	if !raster.rect_empty(raster.rect_intersect(symbol_panel_rect(s), source)) {
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(tooltip_rect(s)), source)) {
+		draw_tooltip(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(symbol_panel_rect(s)), source)) {
 		draw_symbols(s, target, origin)
 	}
-	if !raster.rect_empty(raster.rect_intersect(size_hud_rect(s), source)) {
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(size_hud_rect(s)), source)) {
 		draw_size_hud(s, target, origin)
 	}
-	if !raster.rect_empty(raster.rect_intersect(pointer_ring_rect(s), source)) {
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(pointer_ring_rect(s)), source)) {
 		draw_pointer_ring(s, target, origin)
 	}
+}
+
+// overlay_margin grows an overlay rect by its anti-aliasing fringe so a damage tile touching only
+// the fringe still draws it.
+@(private)
+overlay_margin :: proc "contextless" (r: raster.Rect) -> raster.Rect {
+	if raster.rect_empty(r) {
+		return {}
+	}
+	m := i32(2)
+	return raster.Rect{r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m}
 }
 
 // Returns a Shape value for the live drawing.

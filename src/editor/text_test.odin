@@ -14,7 +14,7 @@ test_toolbar_text_button_starts_typing :: proc(t: ^testing.T) {
 	found := false
 	for y := tb.y; y < tb.y + tb.h && !found; y += 2 {
 		for x := tb.x; x < tb.x + tb.w; x += 2 {
-			if toolbar_hit(&s, {f32(x), f32(y)}) == .Tool_Text {
+			if toolbar_hit(&s, {f32(x), f32(y)}) == Button.Text {
 				hit = {f32(x), f32(y)}
 				found = true
 				break

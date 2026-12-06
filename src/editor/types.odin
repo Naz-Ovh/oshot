@@ -177,6 +177,10 @@ State :: struct {
 	redo_stack:              [dynamic]Edit,
 	hud:                     Hud, // size readout state
 	coalesce:                Coalesce, // in-progress size coalescing for undo
+	hover:                   Button, // hovered toolbar button, or .None
+	tooltip:                 Tooltip, // toolbar tooltip state
+	wheel:                   Color_Wheel, // color wheel state
+	panel_open:              bool, // layers panel open; the panel itself is built in T8
 
 	// Text runs and their rasterized bitmaps.
 	runs:                    [dynamic]Text_Run,
@@ -218,6 +222,21 @@ Coalesce :: struct {
 	kind:   Size_Kind,
 	shapes: bool, // true when coalescing a shape restyle
 	id:     Shape_Id, // the restyled shape, or NO_SHAPE for the tool size
+}
+
+// Tooltip tracks the toolbar tooltip and its pending timer.
+Tooltip :: struct {
+	visible:   bool,
+	armed:     bool, // an Arm request was sent for for_
+	cancel:    bool, // a Cancel request is pending
+	for_:      Button, // the button the tooltip describes
+	label_run: Text_Run_Id,
+	key_run:   Text_Run_Id,
+}
+
+// Color_Wheel tracks the right-click color wheel; T5 fills in its geometry.
+Color_Wheel :: struct {
+	open: bool,
 }
 
 // Shape_Known is the in-progress drawing: a kind plus the points captured so far.

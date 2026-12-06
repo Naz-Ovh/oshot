@@ -18,6 +18,11 @@ clamp_rect :: proc "contextless" (s: ^State, r: raster.Rect) -> raster.Rect {
 	return raster.Rect{x, y, r.w, r.h}
 }
 
+// Reports whether p is inside r.
+point_in :: proc "contextless" (r: raster.Rect, p: Point) -> bool {
+	return p[0] >= f32(r.x) && p[0] < f32(r.x + r.w) && p[1] >= f32(r.y) && p[1] < f32(r.y + r.h)
+}
+
 // Returns whether the point lies within radius of an axis-aligned circle.
 near :: proc "contextless" (p, center: Point, radius: f32) -> bool {
 	dx := p[0] - center[0]
