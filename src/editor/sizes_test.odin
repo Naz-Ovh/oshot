@@ -160,3 +160,30 @@ test_pointer_ring_only_for_stroke_tool_in_selection :: proc(t: ^testing.T) {
 	hud_show(&s, .Text, 18, 1, .None)
 	testing.expect(t, !hud_should_show_ring(&s))
 }
+
+@(test)
+test_hud_wheel_dirties_full_readout :: proc(t: ^testing.T) {
+	s := test_state(600, 400)
+	s.selection = {50, 50, 500, 300}
+	s.tool = .Rectangle
+	// First wheel step shows the HUD; second wheel step changes value with the same rect.
+	update(&s, []Event{Pointer_Scroll{pos = {100, 100}, steps = 1}})
+	hud := size_hud_rect(&s)
+	testing.expect(t, !raster.rect_empty(hud))
+	res := update(&s, []Event{Pointer_Scroll{pos = {100, 100}, steps = 1}})
+	inter := raster.rect_intersect(res.dirty, hud)
+	testing.expect_value(t, inter, hud)
+}
+
+@(test)
+test_hud_preview_dot_differs_between_rungs :: proc(t: ^testing.T) {
+	stroke_kinds := [6]Size_Kind{.Rect, .Ellipse, .Line, .Arrow, .Pen, .Marker}
+	for kind in stroke_kinds {
+		rungs: [len(SIZE_LADDER)]f32
+		n := ladder_rungs(rungs[:], SIZE_MIN[kind], SIZE_MAX[kind])
+		testing.expect(t, n >= 2)
+		d0 := hud_dot_diameter(kind, rungs[0], 1)
+		d1 := hud_dot_diameter(kind, rungs[1], 1)
+		testing.expectf(t, d1 > d0, "kind %v rungs 0..1 did not grow: %f vs %f", kind, d0, d1)
+	}
+}

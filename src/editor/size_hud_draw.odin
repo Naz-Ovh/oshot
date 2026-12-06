@@ -44,6 +44,13 @@ draw_size_hud :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	}
 }
 
+// Returns the preview dot diameter in pixels for stroke and badge kinds.
+@(private)
+hud_dot_diameter :: proc(kind: Size_Kind, value, scale: f32) -> f32 {
+	frac := size_slice_fraction(value, SIZE_MIN[kind], SIZE_MAX[kind])
+	return (4 + 18 * frac) * scale
+}
+
 // Draws the 24×24 preview: a disc, "Aa", or the kind icon.
 @(private)
 draw_hud_preview :: proc(
@@ -58,11 +65,11 @@ draw_hud_preview :: proc(
 	slot := i32(HUD_PREVIEW * s.ui_scale)
 	switch kind {
 	case .Rect, .Ellipse, .Line, .Arrow, .Pen, .Marker:
-		d := min(size, 22) * s.ui_scale
+		d := hud_dot_diameter(kind, size, s.ui_scale)
 		cx := f32(layout.preview_x) + f32(slot) / 2
 		color := s.style.color
 		if kind == .Marker {
-			color = (s.style.color & 0x00FF_FFFF) | 0x7300_0000
+			color = (s.style.color & 0x00FF_FFFF) | 0xB300_0000
 		}
 		raster.fill_circle(target, origin, {cx, f32(mid_y)}, d / 2, color)
 	case .Text, .Symbol:
@@ -78,7 +85,7 @@ draw_hud_preview :: proc(
 			)
 		}
 	case .Badge:
-		d := min(size, 22) * s.ui_scale
+		d := hud_dot_diameter(kind, size, s.ui_scale)
 		cx := f32(layout.preview_x) + f32(slot) / 2
 		raster.fill_circle(target, origin, {cx, f32(mid_y)}, d / 2, s.style.color)
 	case .Blur, .Pixelate:

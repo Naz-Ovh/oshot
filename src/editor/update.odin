@@ -120,6 +120,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	}
 	// Arm or cancel the HUD timer when the readout changed or hid.
 	if s.hud.changed {
+		result.dirty = raster.rect_union(result.dirty, grow_ui(s, size_hud_rect(s)))
 		result.timers[.Hud] = Timer_Change {
 			action = .Arm,
 			ms     = HUD_MS,
