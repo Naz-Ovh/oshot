@@ -18,6 +18,19 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	s.move_ids = make([dynamic]Shape_Id, 0, 64, allocator) or_return
 	s.move_offsets = make([dynamic]Point, 0, 64, allocator) or_return
 	s.marquee.base = make([dynamic]Shape_Id, 0, 64, allocator) or_return
+	s.panel_name_runs = make([dynamic]Text_Run_Id, 0, 256, allocator) or_return
+	s.panel_size_runs = make([dynamic]Text_Run_Id, 0, 256, allocator) or_return
+	s.panel_title_run = NO_RUN
+	s.panel_label_run = NO_RUN
+	s.panel_value_run = NO_RUN
+	s.panel_hex_run = NO_RUN
+	s.panel_count_run = NO_RUN
+	s.panel_head_run = NO_RUN
+	s.panel_color_run = NO_RUN
+	s.panel_sub_run = NO_RUN
+	s.panel_sub_muted_run = NO_RUN
+	s.panel_empty1_run = NO_RUN
+	s.panel_empty2_run = NO_RUN
 	s.hover_shape = NO_SHAPE
 	s.style = Style {
 		color = PALETTE[0],
@@ -92,6 +105,8 @@ destroy :: proc(s: ^State, allocator := context.allocator) {
 	delete(s.move_ids)
 	delete(s.move_offsets)
 	delete(s.marquee.base)
+	delete(s.panel_name_runs)
+	delete(s.panel_size_runs)
 	delete(s.runs)
 	delete(s.text_bytes)
 	s^ = {}

@@ -15,6 +15,8 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	old_ring := pointer_ring_rect(s)
 	old_tooltip := tooltip_rect(s)
 	old_wheel := wheel_dirty_rect(s)
+	old_panel := panel_rect(s)
+	old_hover_outline := hover_outline_rect(s)
 	s.hud.changed = false
 	finished := false
 	for ev in events {
@@ -33,6 +35,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			}
 		case Key_Press:
 			s.shift_held = e.shift
+			s.ctrl_held = e.ctrl
 			dirty, finish := key_press(s, e)
 			result.dirty = raster.rect_union(result.dirty, dirty)
 			if finish != .None {
@@ -44,6 +47,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			apply_text_ready(s, e)
 			// A new bitmap must be redrawn into the layer before the next present.
 			d := raster.rect_union(old_dirty, text_ready_dirty(s, e))
+			d = raster.rect_union(d, panel_text_ready_dirty(s, e.run))
 			if !raster.rect_empty(d) {
 				rebuild_layer(s, d)
 			}
@@ -119,6 +123,19 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	tooltip_change, tooltip_dirty := tooltip_timer_request(s)
 	result.timers[.Tooltip] = tooltip_change
 	result.dirty = raster.rect_union(result.dirty, tooltip_dirty)
+	// Dirty a layers panel or hover outline that moved, appeared or disappeared.
+	if old_panel != panel_rect(s) {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(grow_ui(s, old_panel), grow_ui(s, panel_rect(s))),
+		)
+	}
+	if old_hover_outline != hover_outline_rect(s) {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(old_hover_outline, hover_outline_rect(s)),
+		)
+	}
 	// Dirty a color wheel that moved, appeared or disappeared.
 	if old_wheel != wheel_dirty_rect(s) {
 		result.dirty = raster.rect_union(
@@ -126,6 +143,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			raster.rect_union(old_wheel, wheel_dirty_rect(s)),
 		)
 	}
+	sync_panel_texts(s)
 	result.text_requests = collect_requests(s)
 	return
 }
@@ -137,6 +155,9 @@ pointer_scroll :: proc(s: ^State, e: Pointer_Scroll) -> raster.Rect {
 		return {}
 	}
 	s.pointer = e.pos
+	if s.panel_open && point_in(panel_list_rect(s), e.pos) {
+		return panel_scroll_by(s, e.steps)
+	}
 	return step_size(s, e.steps)
 }
 

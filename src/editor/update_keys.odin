@@ -187,6 +187,8 @@ char_key :: proc(s: ^State, e: Key_Press) -> raster.Rect {
 		return step_size(s, 1)
 	case 's':
 		return toggle_symbols(s)
+	case ' ':
+		return toggle_panel(s)
 	case '1' ..= '8':
 		return select_color(s, int(e.char - '1'))
 	}

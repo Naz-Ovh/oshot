@@ -280,4 +280,5 @@ apply_width :: proc(s: ^State, id: Shape_Id, style: Style) {
 push_edit_direct :: proc(s: ^State, edit: Edit) {
 	append(&s.undo_stack, edit)
 	clear(&s.redo_stack)
+	s.panel_synced = false
 }

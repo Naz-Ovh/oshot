@@ -227,6 +227,33 @@ draw_icon :: proc(
 	case "close":
 		ico_line(target, origin, box, {5, 5}, {15, 15}, 1.6, color)
 		ico_line(target, origin, box, {15, 5}, {5, 15}, 1.6, color)
+	case "eye":
+		ico_polyline(target, origin, box, EYE_POINTS[:], 1.6, color)
+		ico_line(target, origin, box, EYE_POINTS[9], EYE_POINTS[0], 1.6, color)
+		ico_ring(target, origin, box, {10, 10}, 2.4, 1.6, color)
+	case "eyeoff":
+		ico_polyline(target, origin, box, EYE_POINTS[:], 1.6, color & 0x73FF_FFFF)
+		ico_line(target, origin, box, EYE_POINTS[9], EYE_POINTS[0], 1.6, color & 0x73FF_FFFF)
+		ico_line(target, origin, box, {4, 16}, {16, 4}, 1.6, color)
+	case "trash":
+		ico_line(target, origin, box, {4, 6}, {16, 6}, 1.6, color)
+		ico_polyline(target, origin, box, TRASH_HANDLE[:], 1.6, color)
+		ico_line(target, origin, box, {12, 3.8}, {12, 6}, 1.6, color)
+		ico_polyline(target, origin, box, TRASH_BODY[:], 1.6, color)
+	case "front":
+		ico_line(target, origin, box, {4.5, 3.5}, {15.5, 3.5}, 1.6, color)
+		ico_line(target, origin, box, {10, 17}, {10, 7}, 1.6, color)
+		ico_polyline(target, origin, box, FRONT_HEAD[:], 1.6, color)
+	case "forward":
+		ico_line(target, origin, box, {10, 16}, {10, 5}, 1.6, color)
+		ico_polyline(target, origin, box, FORWARD_HEAD[:], 1.6, color)
+	case "backward":
+		ico_line(target, origin, box, {10, 4}, {10, 15}, 1.6, color)
+		ico_polyline(target, origin, box, BACKWARD_HEAD[:], 1.6, color)
+	case "back":
+		ico_line(target, origin, box, {4.5, 16.5}, {15.5, 16.5}, 1.6, color)
+		ico_line(target, origin, box, {10, 3}, {10, 13}, 1.6, color)
+		ico_polyline(target, origin, box, BACK_HEAD[:], 1.6, color)
 	case:
 	}
 }
@@ -284,3 +311,21 @@ STAR_POINTS := [10][2]f32 {
 UNDO_POINTS := [4][2]f32{{4, 8}, {12, 8}, {13.8, 8.6}, {15.2, 10}}
 REDO_POINTS := [4][2]f32{{16, 8}, {8, 8}, {6.2, 8.6}, {4.8, 10}}
 LAYERS_TOP := [4][2]f32{{10, 3.5}, {17, 7.25}, {10, 11}, {3, 7.25}}
+TRASH_HANDLE := [3][2]f32{{8, 6}, {8, 3.8}, {12, 3.8}}
+TRASH_BODY := [4][2]f32{{5.5, 6}, {6.4, 16.5}, {13.6, 16.5}, {14.5, 6}}
+FRONT_HEAD := [3][2]f32{{6, 11}, {10, 7}, {14, 11}}
+FORWARD_HEAD := [3][2]f32{{6, 9}, {10, 5}, {14, 9}}
+BACKWARD_HEAD := [3][2]f32{{6, 11}, {10, 15}, {14, 11}}
+BACK_HEAD := [3][2]f32{{6, 9}, {10, 13}, {14, 9}}
+EYE_POINTS := [10][2]f32 {
+	{2.5, 10},
+	{5, 6.8},
+	{8, 5.3},
+	{12, 5.3},
+	{15, 6.8},
+	{17.5, 10},
+	{15, 13.2},
+	{12, 14.7},
+	{8, 14.7},
+	{5, 13.2},
+}

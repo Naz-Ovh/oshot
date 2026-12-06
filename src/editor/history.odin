@@ -74,6 +74,7 @@ Edit :: union {
 push_edit :: proc(s: ^State, edit: Edit) {
 	append(&s.undo_stack, edit)
 	clear(&s.redo_stack)
+	s.panel_synced = false
 	s.coalesce = Coalesce {
 		id = NO_SHAPE,
 	}

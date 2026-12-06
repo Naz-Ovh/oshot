@@ -51,6 +51,10 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 	if !raster.rect_empty(raster.rect_intersect(overlay_margin(transform_dirty_rect(s)), source)) {
 		draw_transform(s, target, origin)
 	}
+	if s.hover_shape != NO_SHAPE &&
+	   !raster.rect_empty(raster.rect_intersect(overlay_margin(hover_outline_rect(s)), source)) {
+		draw_hover_outline(s, target, origin)
+	}
 	if s.marquee.active &&
 	   !raster.rect_empty(raster.rect_intersect(overlay_margin(marquee_dirty(s)), source)) {
 		draw_marquee(s, target, origin)
@@ -75,6 +79,10 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 	}
 	if !raster.rect_empty(raster.rect_intersect(overlay_margin(pointer_ring_rect(s)), source)) {
 		draw_pointer_ring(s, target, origin)
+	}
+	if s.panel_open &&
+	   !raster.rect_empty(raster.rect_intersect(overlay_margin(panel_rect(s)), source)) {
+		draw_panel(s, target, origin)
 	}
 	if !raster.rect_empty(raster.rect_intersect(overlay_margin(wheel_dirty_rect(s)), source)) {
 		draw_color_wheel(s, target, origin)

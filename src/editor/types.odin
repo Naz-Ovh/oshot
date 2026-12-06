@@ -154,6 +154,7 @@ State :: struct {
 	pointer:                 Point,
 	cursor:                  Cursor,
 	shift_held:              bool, // Shift is down, from the last key event (for drag snapping)
+	ctrl_held:               bool, // Ctrl is down, from the last key event
 	border:                  i32,
 	handle_size:             i32,
 	hit_radius:              i32,
@@ -181,6 +182,24 @@ State :: struct {
 	move_offsets:            [dynamic]Point, // their offsets at the move start
 	marquee:                 Marquee, // select-tool marquee
 	hover_shape:             Shape_Id, // shape hovered in the layers panel, or NO_SHAPE
+	panel_scroll:            i32, // layers list scroll offset in capture pixels
+	panel_drag:              Panel_Drag, // layers row drag in progress
+	panel_slider:            bool, // layers size slider is being dragged
+	panel_foot_hover:        Panel_Footer, // footer button under the pointer
+	panel_synced:            bool, // panel text runs match current shapes
+	panel_name_runs:         [dynamic]Text_Run_Id, // per-shape name runs, indexed by Shape_Id
+	panel_size_runs:         [dynamic]Text_Run_Id, // per-shape size runs, indexed by Shape_Id
+	panel_title_run:         Text_Run_Id,
+	panel_label_run:         Text_Run_Id,
+	panel_value_run:         Text_Run_Id,
+	panel_hex_run:           Text_Run_Id,
+	panel_count_run:         Text_Run_Id,
+	panel_head_run:          Text_Run_Id,
+	panel_color_run:         Text_Run_Id,
+	panel_sub_run:           Text_Run_Id,
+	panel_sub_muted_run:     Text_Run_Id,
+	panel_empty1_run:        Text_Run_Id,
+	panel_empty2_run:        Text_Run_Id,
 	handoff_previous:        raster.Rect, // previous live-shape bounds during a drag
 	point_last:              Point, // last pen/marker point
 	point_has_last:          bool,
@@ -241,6 +260,26 @@ Marquee :: struct {
 	start:  Point,
 	rect:   raster.Rect,
 	base:   [dynamic]Shape_Id, // picks kept when Shift started the drag
+}
+
+// Panel_Drag tracks a layers row press and possible reorder drag.
+Panel_Drag :: struct {
+	active:   bool,
+	dragging: bool, // pointer moved at least 4 logical pixels from the press
+	id:       Shape_Id,
+	start_y:  f32,
+	gap:      int, // display gapindex for the drop line while dragging
+	add:      bool, // Shift or Ctrl was held at the press (toggle on click)
+}
+
+// Panel_Footer names a layers panel footer button.
+Panel_Footer :: enum u8 {
+	None,
+	Front,
+	Forward,
+	Backward,
+	Back,
+	Delete,
 }
 
 // Tooltip tracks the toolbar tooltip and its pending timer.

@@ -117,7 +117,7 @@ toolbar_rect :: proc(s: ^State) -> raster.Rect {
 	// Never place the toolbar under an open layers panel.
 	left := slice.x
 	if s.panel_open {
-		left = max(left, slice.x + i32(280 * s.ui_scale) + ui_size(8, s.ui_scale))
+		left = max(left, slice.x + ui_size(PANEL_W, s.ui_scale) + ui_size(8, s.ui_scale))
 	}
 	x = clamp(x, left, max(left, slice.x + slice.w - m.width))
 	y = clamp(y, slice.y, max(slice.y, slice.y + slice.h - m.height))

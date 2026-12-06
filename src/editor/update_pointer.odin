@@ -9,6 +9,9 @@ pointer_move :: proc(s: ^State, e: Pointer_Move) -> raster.Rect {
 	}
 	s.pointer = e.pos
 	dirty := hover_update(s, e.pos)
+	if s.panel_slider || s.panel_drag.active {
+		return raster.rect_union(dirty, panel_move(s, e.pos))
+	}
 	if s.transform.active {
 		return raster.rect_union(dirty, transform_update(s, e.pos, s.shift_held))
 	}
@@ -31,6 +34,12 @@ pointer_move :: proc(s: ^State, e: Pointer_Move) -> raster.Rect {
 	}
 	if s.drag.active {
 		return raster.rect_union(dirty, drag_update(s))
+	}
+	if s.panel_open && point_in(panel_rect(s), e.pos) {
+		return raster.rect_union(dirty, panel_hover_update(s, e.pos))
+	}
+	if s.panel_open && s.hover_shape != NO_SHAPE {
+		return raster.rect_union(dirty, panel_hover_update(s, e.pos))
 	}
 	return dirty
 }
@@ -137,6 +146,10 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	if button != .None {
 		d, f := press_button(s, button)
 		return raster.rect_union(dirty, d), f
+	}
+	// The layers panel takes all pointer input inside its rect.
+	if s.panel_open && point_in(panel_rect(s), p) {
+		return raster.rect_union(dirty, panel_press(s, p)), .None
 	}
 	// 1. Transform handle.
 	th := transform_hit(s, p)
@@ -270,6 +283,9 @@ clear_picks_dirty :: proc(s: ^State) -> raster.Rect {
 // Handles a release: finish a badge, transform, shape, move, marquee or selection drag.
 @(private)
 release :: proc(s: ^State) -> (dirty: raster.Rect, finish: Finish) {
+	if s.panel_slider || s.panel_drag.active {
+		return panel_release(s), .None
+	}
 	if s.transform.active {
 		return transform_finish(s), .None
 	}

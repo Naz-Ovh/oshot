@@ -105,6 +105,21 @@ SIZE_WHAT := [Size_Kind]string {
 	.Pixelate = "Block size",
 }
 
+// SIZE_LABEL names each kind for titles and layer names.
+SIZE_LABEL := [Size_Kind]string {
+	.Rect     = "Rectangle",
+	.Ellipse  = "Ellipse",
+	.Line     = "Line",
+	.Arrow    = "Arrow",
+	.Pen      = "Pen",
+	.Marker   = "Marker",
+	.Text     = "Text",
+	.Badge    = "Badge",
+	.Symbol   = "Symbol",
+	.Blur     = "Blur",
+	.Pixelate = "Pixelate",
+}
+
 // size_kind_for_tool maps a drawing tool to its size kind; Select has none.
 size_kind_for_tool :: proc "contextless" (tool: Tool) -> (kind: Size_Kind, ok: bool) {
 	switch tool {

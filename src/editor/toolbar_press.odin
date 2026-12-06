@@ -228,10 +228,21 @@ button_active :: proc(s: ^State, button: Button) -> bool {
 	return false
 }
 
-// toggle_panel toggles the layers panel; T8 draws it, so this only flips the flag for now.
+// toggle_panel toggles the layers panel, dirtying its old and new rects and the toolbar's.
 toggle_panel :: proc(s: ^State) -> raster.Rect {
-	before := toolbar_rect(s)
+	before_panel := panel_rect(s)
+	before_toolbar := toolbar_rect(s)
+	before_outline := hover_outline_rect(s)
 	s.panel_open = !s.panel_open
+	s.panel_synced = false
 	s.hover = .None
-	return raster.rect_union(grow_ui(s, before), grow_ui(s, toolbar_rect(s)))
+	s.hover_shape = NO_SHAPE
+	s.panel_foot_hover = .None
+	s.panel_drag = {}
+	s.panel_slider = false
+	dirty := raster.rect_union(before_outline, grow_ui(s, before_panel))
+	dirty = raster.rect_union(dirty, grow_ui(s, panel_rect(s)))
+	dirty = raster.rect_union(dirty, grow_ui(s, before_toolbar))
+	dirty = raster.rect_union(dirty, grow_ui(s, toolbar_rect(s)))
+	return dirty
 }
