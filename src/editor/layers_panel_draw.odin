@@ -59,7 +59,7 @@ draw_panel :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	}
 	raster.fill_rect(target, raster.Rect{r.x - origin[0], r.y - origin[1], r.w, r.h}, PANEL_BG)
 	border_w := ui_size(1, s.ui_scale)
-	raster.fill_rect(
+	raster.blend_rect(
 		target,
 		raster.Rect{r.x + r.w - border_w - origin[0], r.y - origin[1], border_w, r.h},
 		PANEL_EDGE,

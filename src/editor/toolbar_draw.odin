@@ -34,7 +34,7 @@ draw_toolbar :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		next := toolbar_button_rect(s, BUTTON_ORDER[slot])
 		ax := (prev.x + prev.w + next.x) / 2
 		ay := r.y + (r.h - m.separator) / 2
-		raster.fill_rect(
+		raster.blend_rect(
 			target,
 			raster.Rect{ax - origin[0], ay - origin[1], ui_size(1, s.ui_scale), m.separator},
 			TOOLBAR_SEP_COLOR,

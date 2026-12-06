@@ -100,3 +100,36 @@ test_stroke_rect_thick_and_clip :: proc(t: ^testing.T) {
 	stroke_rect(p, Rect{0, 0, -1, 4}, 1, 0xFFFFFFFF)
 	testing.expect_value(t, data[0], u32(0))
 }
+
+@(test)
+test_blend_rect_translucent_opaque_and_transparent :: proc(t: ^testing.T) {
+	data, p := test_image(2, 2)
+	defer delete(data)
+	for i in 0 ..< len(data) {
+		data[i] = 0xFF00_0000
+	}
+	blend_rect(p, Rect{0, 0, 1, 1}, 0x1AFF_FFFF)
+	testing.expect_value(t, data[0], over(0xFF00_0000, premultiply(0x1AFF_FFFF)))
+
+	blend_rect(p, Rect{1, 0, 1, 1}, 0xFF12_3456)
+	testing.expect_value(t, data[1], u32(0xFF12_3456))
+
+	blend_rect(p, Rect{0, 1, 1, 1}, 0x00FF_FFFF)
+	testing.expect_value(t, data[2], u32(0xFF00_0000))
+}
+
+@(test)
+test_blend_rect_clip :: proc(t: ^testing.T) {
+	data, p := test_image(4, 4)
+	defer delete(data)
+	for i in 0 ..< len(data) {
+		data[i] = 0xFF00_0000
+	}
+	blend_rect(p, Rect{-2, -2, 4, 4}, 0x80FF_FFFF)
+	expected := over(0xFF00_0000, premultiply(0x80FF_FFFF))
+	testing.expect_value(t, data[0], expected)
+	testing.expect_value(t, data[1], expected)
+	testing.expect_value(t, data[4], expected)
+	testing.expect_value(t, data[5], expected)
+	testing.expect_value(t, data[6], u32(0xFF00_0000))
+}

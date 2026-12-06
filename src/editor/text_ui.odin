@@ -155,7 +155,7 @@ draw_size_label :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 	}
 	run := &s.runs[int(u32(s.size_label))]
 	local := raster.Rect{r.x - origin[0], r.y - origin[1], r.w, r.h}
-	raster.fill_rect(target, local, 0xE0202124)
+	raster.blend_rect(target, local, 0xE0202124)
 	pad := i32(4 * s.ui_scale)
 	raster.blit_over(target, local.x + pad, local.y + pad, run.bitmap)
 }
@@ -236,7 +236,7 @@ draw_caret :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		return
 	}
 	shape := &s.shapes[int(u32(s.typed.shape))]
-	raster.fill_rect(
+	raster.blend_rect(
 		target,
 		raster.Rect{r.x - origin[0], r.y - origin[1], r.w, r.h},
 		shape.style.color,

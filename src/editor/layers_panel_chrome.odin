@@ -8,7 +8,7 @@ draw_panel_header :: proc(s: ^State, target: raster.Pixels, origin: [2]i32, r: r
 	h := panel_header_rect(s)
 	scale := s.ui_scale
 	// Header bottom border.
-	raster.fill_rect(
+	raster.blend_rect(
 		target,
 		raster.Rect {
 			h.x - origin[0],
@@ -67,7 +67,7 @@ draw_panel_tool :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		return
 	}
 	scale := s.ui_scale
-	raster.fill_rect(
+	raster.blend_rect(
 		target,
 		raster.Rect {
 			tool.x - origin[0],
@@ -223,7 +223,7 @@ draw_panel_footer :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 		return
 	}
 	scale := s.ui_scale
-	raster.fill_rect(
+	raster.blend_rect(
 		target,
 		raster.Rect{foot.x - origin[0], foot.y - origin[1], foot.w, ui_size(1, scale)},
 		PANEL_EDGE,

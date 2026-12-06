@@ -14,6 +14,29 @@ fill_rect :: proc(dst: Pixels, r: Rect, color: u32) {
 	}
 }
 
+// Blends straight-alpha color over r into premultiplied dst.
+blend_rect :: proc(dst: Pixels, r: Rect, color: u32) {
+	a := color >> 24
+	if a == 0 {
+		return
+	}
+	if a == 0xFF {
+		fill_rect(dst, r, color)
+		return
+	}
+	clipped := rect_intersect(pixels_bounds(dst), r)
+	if rect_empty(clipped) {
+		return
+	}
+	src := premultiply(color)
+	for y in clipped.y ..< clipped.y + clipped.h {
+		row := dst.data[i64(y) * i64(dst.stride) + i64(clipped.x):][:clipped.w]
+		for i in 0 ..< len(row) {
+			row[i] = over(row[i], src)
+		}
+	}
+}
+
 // Darkens r: each channel c becomes c * (255 - amount) / 255; alpha stays 0xFF.
 dim_rect :: proc(dst: Pixels, r: Rect, amount: u8) {
 	clipped := rect_intersect(pixels_bounds(dst), r)

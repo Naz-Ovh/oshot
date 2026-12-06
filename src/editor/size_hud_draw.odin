@@ -129,7 +129,7 @@ draw_hud_bar :: proc(
 	height := max(1, i32(HUD_BAR_HEIGHT * s.ui_scale))
 	x := layout.bar_x - origin[0]
 	y := mid_y - height / 2 - origin[1]
-	raster.fill_rect(target, raster.Rect{x, y, width, height}, 0x29FF_FFFF)
+	raster.blend_rect(target, raster.Rect{x, y, width, height}, 0x29FF_FFFF)
 	fraction := size_slice_fraction(s.hud.value, SIZE_MIN[s.hud.kind], SIZE_MAX[s.hud.kind])
 	fill := i32(fraction * f32(width))
 	if fill > 0 {
