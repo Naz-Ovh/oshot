@@ -81,14 +81,24 @@ test_hud_arms_then_hides :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_hud_hides_on_tool_switch :: proc(t: ^testing.T) {
+test_hud_follows_tool_switch :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	s.tool = .Pen
 	update(&s, []Event{Pointer_Scroll{pos = {50, 50}, steps = 1}})
 	testing.expect(t, s.hud.visible)
-	shown := size_hud_rect(&s)
+	// Switching to a tool with a size shows that tool's size and re-arms the timer.
 	result := update(&s, []Event{Key_Press{key = .Char, char = 'm'}})
 	testing.expect_value(t, s.tool, Tool.Marker)
+	testing.expect(t, s.hud.visible)
+	testing.expect_value(t, s.hud.kind, Size_Kind.Marker)
+	testing.expect_value(t, s.hud.value, s.sizes[.Marker])
+	testing.expect_value(t, result.timers[.Hud].action, Timer_Action.Arm)
+	hud := size_hud_rect(&s)
+	testing.expect_value(t, raster.rect_intersect(result.dirty, hud), hud)
+	// Switching to a tool without a size hides it.
+	shown := size_hud_rect(&s)
+	result = update(&s, []Event{Key_Press{key = .Char, char = 'v'}})
+	testing.expect_value(t, s.tool, Tool.Select)
 	testing.expect(t, !s.hud.visible)
 	testing.expect(t, !raster.rect_empty(raster.rect_intersect(result.dirty, shown)))
 }

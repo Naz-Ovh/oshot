@@ -145,8 +145,11 @@ set_tool :: proc(s: ^State, tool: Tool) -> raster.Rect {
 	}
 	s.symbol_index = -1
 	s.tool = tool
-	// The readout belongs to the previous tool's size.
+	// The readout switches to the new tool's size, or hides for a tool without one.
 	dirty = raster.rect_union(dirty, hud_hide(s))
+	if kind, has_size := size_kind_for_tool(tool); has_size {
+		hud_show(s, kind, s.sizes[kind], 1, .None)
+	}
 	if len(s.picked) > 0 {
 		dirty = raster.rect_union(dirty, transform_dirty_rect(s))
 	}
