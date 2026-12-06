@@ -16,7 +16,7 @@ draw_shape :: proc(
 		return
 	}
 	shape := &s.shapes[index]
-	if !shape.alive {
+	if !shape.alive || shape.hidden {
 		return
 	}
 	draw_shape_value(s, shape, dst, origin, clip)

@@ -53,10 +53,10 @@ test_pen_points :: proc(t: ^testing.T) {
 test_delete_selected_shape :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	id := test_rect(&s, {10, 10}, {50, 40})
-	s.selected = id
+	pick_one(&s, id)
 	update(&s, []Event{Key_Press{key = .Delete}})
 	testing.expect(t, !s.shapes[0].alive)
-	testing.expect_value(t, s.selected, NO_SHAPE)
+	testing.expect_value(t, len(s.picked), 0)
 }
 
 @(test)

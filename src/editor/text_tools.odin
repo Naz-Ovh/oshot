@@ -28,10 +28,12 @@ new_text_at :: proc(s: ^State, p: Point) -> raster.Rect {
 		kind = Text_Shape{run = run, pos = p},
 		style = Style{color = s.style.color, width = size},
 		alive = true,
+		seq = next_seq(s, .Text),
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
-	s.selected = id
+	push_order(s, id)
+	pick_one(s, id)
 	begin_typing(s, id)
 	s.typed.is_new = true
 	return grow_ui(s, shape_bounds(s, id))
@@ -84,11 +86,12 @@ end_typing :: proc(s: ^State) -> raster.Rect {
 				if is_empty {
 					// Nothing was typed: drop the empty shape entirely.
 					s.shapes[index].alive = false
-					if s.selected == s.typed.shape {
-						s.selected = NO_SHAPE
-					}
+					remove_pick(s, s.typed.shape)
 				} else {
 					push_edit(s, Edit_Add{id = s.typed.shape})
+				}
+				if !is_empty {
+					pick_one(s, s.typed.shape)
 				}
 			} else if run.text_first != s.typed.before_first ||
 			   run.text_len != s.typed.before_len {
@@ -208,11 +211,13 @@ press_badge :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish)
 		kind = Badge_Shape{run = run, center = p, number = number},
 		style = Style{color = s.style.color, width = width},
 		alive = true,
+		seq = next_seq(s, .Badge),
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
+	push_order(s, id)
 	add_to_layer(s, id)
-	s.selected = id
+	pick_one(s, id)
 	s.badge_dragging = true
 	s.badge_id = id
 	return grow_ui(s, shape_bounds(s, id)), .None
@@ -227,14 +232,16 @@ place_symbol :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish
 	symbols := SYMBOLS
 	run := new_run(s, symbols[s.symbol_index], size, s.style.color)
 	shape := Shape {
-		kind = Text_Shape{run = run, pos = p},
+		kind = Text_Shape{run = run, pos = p, symbol = true},
 		style = Style{color = s.style.color, width = size},
 		alive = true,
+		seq = next_seq(s, .Symbol),
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
+	push_order(s, id)
 	add_to_layer(s, id)
 	push_edit(s, Edit_Add{id = id})
-	s.selected = id
+	pick_one(s, id)
 	return grow_ui(s, shape_bounds(s, id)), .None
 }

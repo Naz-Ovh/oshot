@@ -4,29 +4,17 @@ import "core:testing"
 
 @(test)
 test_badge_numbers_increment :: proc(t: ^testing.T) {
-	s := test_state(200, 200)
+	s := test_state(400, 400)
 	s.tool = .Badge
-	update(
-		&s,
-		[]Event {
-			Pointer_Button{pos = {30, 30}, pressed = true},
-			Pointer_Button{pos = {30, 30}, pressed = false},
-		},
-	)
-	update(
-		&s,
-		[]Event {
-			Pointer_Button{pos = {60, 30}, pressed = true},
-			Pointer_Button{pos = {60, 30}, pressed = false},
-		},
-	)
-	update(
-		&s,
-		[]Event {
-			Pointer_Button{pos = {90, 30}, pressed = true},
-			Pointer_Button{pos = {90, 30}, pressed = false},
-		},
-	)
+	for p in ([3][2]f32{{40, 40}, {200, 40}, {360, 40}}) {
+		update(
+			&s,
+			[]Event {
+				Pointer_Button{pos = p, pressed = true},
+				Pointer_Button{pos = p, pressed = false},
+			},
+		)
+	}
 	testing.expect_value(t, len(s.shapes), 3)
 	for i in 0 ..< 3 {
 		b, is_badge := s.shapes[i].kind.(Badge_Shape)

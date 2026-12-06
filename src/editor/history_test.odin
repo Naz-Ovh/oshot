@@ -71,7 +71,7 @@ test_new_edit_clears_redo :: proc(t: ^testing.T) {
 test_style_undo_updates_text_run :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	new_text_at(&s, {30, 30})
-	id := s.selected
+	id := picked_first(&s)
 	shape := &s.shapes[int(u32(id))]
 	ts := shape.kind.(Text_Shape)
 	before := shape.style

@@ -166,13 +166,21 @@ State :: struct {
 	tool:                    Tool,
 	style:                   Style,
 	sizes:                   [Size_Kind]f32, // logical sizes per kind
-	selected:                Shape_Id, // or NO_SHAPE
+	order:                   [dynamic]Shape_Id, // draw order, bottom to top
+	picked:                  [dynamic]Shape_Id, // picked shapes, no duplicates
+	seq:                     [Size_Kind]u16, // per-kind sequence counter for layer names
 	drawing:                 Shape_Known, // the live shape being dragged
-	shape_dragging:          bool, // Select tool moving a shape
+	shape_dragging:          bool, // Select tool moving picked shapes
 	shape_drag_start:        Point,
 	shape_drag_start_offset: Point,
 	badge_dragging:          bool, // Badge tool dragging a pointer tip
 	badge_id:                Shape_Id, // the badge being dragged, or NO_SHAPE
+	transform:               Transform_Drag, // active transform handle drag
+	transform_snaps:         [dynamic]Geom_Snap, // geometry snapshot at a transform start
+	move_ids:                [dynamic]Shape_Id, // shapes being moved with the Select tool
+	move_offsets:            [dynamic]Point, // their offsets at the move start
+	marquee:                 Marquee, // select-tool marquee
+	hover_shape:             Shape_Id, // shape hovered in the layers panel, or NO_SHAPE
 	handoff_previous:        raster.Rect, // previous live-shape bounds during a drag
 	point_last:              Point, // last pen/marker point
 	point_has_last:          bool,
@@ -225,6 +233,14 @@ Coalesce :: struct {
 	kind:   Size_Kind,
 	shapes: bool, // true when coalescing a shape restyle
 	id:     Shape_Id, // the restyled shape, or NO_SHAPE for the tool size
+}
+
+// Marquee tracks a selection-rectangle drag with the Select tool.
+Marquee :: struct {
+	active: bool,
+	start:  Point,
+	rect:   raster.Rect,
+	base:   [dynamic]Shape_Id, // picks kept when Shift started the drag
 }
 
 // Tooltip tracks the toolbar tooltip and its pending timer.
@@ -289,7 +305,6 @@ init :: proc(
 	s.handle_size = ui_size(8, ui_scale)
 	s.hit_radius = ui_size(10, ui_scale)
 	s.cursor = .Crosshair
-	s.selected = NO_SHAPE
 	s.symbol_index = -1
 	s.size_label = NO_RUN
 	s.caret_run = NO_RUN

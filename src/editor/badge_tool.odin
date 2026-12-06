@@ -51,7 +51,7 @@ badge_finish :: proc(s: ^State) -> raster.Rect {
 	bounds := shape_bounds(s, id)
 	rebuild_layer(s, bounds)
 	push_edit(s, Edit_Add{id = id})
-	s.selected = id
+	pick_one(s, id)
 	return grow_ui(s, bounds)
 }
 

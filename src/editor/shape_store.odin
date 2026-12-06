@@ -12,7 +12,13 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	s.mask = raster.Mask{mask_data, s.image.width, s.image.height, s.image.width}
 	layer_data := make([]u32, int(s.image.width) * int(s.image.height), allocator) or_return
 	s.layer = raster.Pixels{layer_data, s.image.width, s.image.height, s.image.width}
-	s.selected = NO_SHAPE
+	s.order = make([dynamic]Shape_Id, 0, 256, allocator) or_return
+	s.picked = make([dynamic]Shape_Id, 0, 64, allocator) or_return
+	s.transform_snaps = make([dynamic]Geom_Snap, 0, 64, allocator) or_return
+	s.move_ids = make([dynamic]Shape_Id, 0, 64, allocator) or_return
+	s.move_offsets = make([dynamic]Point, 0, 64, allocator) or_return
+	s.marquee.base = make([dynamic]Shape_Id, 0, 64, allocator) or_return
+	s.hover_shape = NO_SHAPE
 	s.style = Style {
 		color = PALETTE[0],
 		width = SIZE_DEFAULT[.Rect] * s.ui_scale,
@@ -80,6 +86,12 @@ destroy :: proc(s: ^State, allocator := context.allocator) {
 	delete(s.layer.data, allocator)
 	delete(s.undo_stack)
 	delete(s.redo_stack)
+	delete(s.order)
+	delete(s.picked)
+	delete(s.transform_snaps)
+	delete(s.move_ids)
+	delete(s.move_offsets)
+	delete(s.marquee.base)
 	delete(s.runs)
 	delete(s.text_bytes)
 	s^ = {}

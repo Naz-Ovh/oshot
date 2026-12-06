@@ -135,7 +135,7 @@ size_kind_for_tool :: proc "contextless" (tool: Tool) -> (kind: Size_Kind, ok: b
 
 // size_kind_for_shape maps a shape kind to its size kind.
 size_kind_for_shape :: proc "contextless" (kind: Shape_Kind) -> Size_Kind {
-	switch _ in kind {
+	switch k in kind {
 	case Rect_Shape:
 		return .Rect
 	case Ellipse_Shape:
@@ -149,7 +149,7 @@ size_kind_for_shape :: proc "contextless" (kind: Shape_Kind) -> Size_Kind {
 	case Marker_Shape:
 		return .Marker
 	case Text_Shape:
-		return .Text
+		return .Symbol if k.symbol else .Text
 	case Badge_Shape:
 		return .Badge
 	case Blur_Shape:

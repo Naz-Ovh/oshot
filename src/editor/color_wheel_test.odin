@@ -131,7 +131,7 @@ test_wheel_pick_restyles_selected_shape :: proc(t: ^testing.T) {
 	s := test_state(1200, 1200)
 	s.selection = raster.Rect{0, 0, 1200, 1200}
 	id := test_rect(&s, {100, 100}, {400, 400})
-	s.selected = id
+	pick_one(&s, id)
 	wheel_open_state(&s, {600, 600})
 	target := wheel_point(&s, false, 0)
 	update(&s, []Event{Pointer_Button{pos = target, pressed = true, button = .Left}})

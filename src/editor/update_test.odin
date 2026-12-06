@@ -83,11 +83,9 @@ test_action_rect_uses_screen_when_empty :: proc(t: ^testing.T) {
 test_shape_drag_release_undo_redo :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	id := test_rect(&s, {20, 20}, {80, 80})
-	s.selected = id
-	s.shape_dragging = true
-	s.shape_drag_start = {20, 20}
-	s.shape_drag_start_offset = {3, 4}
+	pick_one(&s, id)
 	s.shapes[0].offset = {3, 4}
+	begin_move(&s, {20, 20})
 	update(
 		&s,
 		[]Event{Pointer_Move{pos = {30, 25}}, Pointer_Button{pos = {35, 28}, pressed = false}},
@@ -112,7 +110,7 @@ test_pointer_motion_without_changes_is_clean :: proc(t: ^testing.T) {
 test_shape_drag_released_at_start_restores_offset :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	id := test_rect(&s, {20, 20}, {80, 80})
-	s.selected = id
+	pick_one(&s, id)
 	s.shape_dragging = true
 	s.shape_drag_start = {20, 20}
 	update(
@@ -133,7 +131,7 @@ test_typing_shortcuts_commit_session_before_action :: proc(t: ^testing.T) {
 		testing.expect(t, !s.typed.active)
 		if key == 'z' {
 			testing.expect(t, !s.shapes[0].alive)
-			testing.expect_value(t, s.selected, NO_SHAPE)
+			testing.expect_value(t, len(s.picked), 0)
 		} else if key == 's' {
 			testing.expect_value(t, result.finish, Finish.Save)
 			testing.expect(t, len(s.undo_stack) > 0)
@@ -145,10 +143,9 @@ test_typing_shortcuts_commit_session_before_action :: proc(t: ^testing.T) {
 test_shape_move_dirty_covers_selection_box :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
 	id := test_rect(&s, {20, 20}, {80, 80})
-	s.selected = id
-	s.shape_dragging = true
-	s.shape_drag_start = {20, 20}
+	pick_one(&s, id)
 	before := shape_bounds(&s, id)
+	begin_move(&s, {20, 20})
 	result := update(&s, []Event{Pointer_Move{pos = {35, 30}}})
 	after := shape_bounds(&s, id)
 	expected := grow_ui(&s, raster.rect_union(before, after))
@@ -187,14 +184,15 @@ test_selection_move_dirties_previous_toolbar :: proc(t: ^testing.T) {
 	old_toolbar := toolbar_rect(&s)
 	testing.expect(t, !raster.rect_empty(old_toolbar))
 
-	press := update(&s, []Event{Pointer_Button{pos = {200, 200}, pressed = true}})
+	// Press on the left border band, away from the W handle: this moves the selection.
+	press := update(&s, []Event{Pointer_Button{pos = {100, 150}, pressed = true}})
 	testing.expect(t, press.dirty.x <= old_toolbar.x)
 	testing.expect(t, press.dirty.y <= old_toolbar.y)
 	testing.expect(t, press.dirty.x + press.dirty.w >= old_toolbar.x + old_toolbar.w)
 	testing.expect(t, press.dirty.y + press.dirty.h >= old_toolbar.y + old_toolbar.h)
 
-	update(&s, []Event{Pointer_Move{pos = {280, 260}}})
-	release := update(&s, []Event{Pointer_Button{pos = {280, 260}, pressed = false}})
+	update(&s, []Event{Pointer_Move{pos = {140, 180}}})
+	release := update(&s, []Event{Pointer_Button{pos = {140, 180}, pressed = false}})
 	new_toolbar := toolbar_rect(&s)
 	testing.expect(t, new_toolbar != old_toolbar)
 	testing.expect(t, release.dirty.x <= new_toolbar.x)

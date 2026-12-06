@@ -6,7 +6,9 @@ import "core:testing"
 // Adds a rectangle shape directly and returns its id.
 test_rect :: proc(s: ^State, a, b: Point) -> Shape_Id {
 	append(&s.shapes, Shape{kind = Rect_Shape{a = a, b = b}, style = s.style, alive = true})
-	return Shape_Id(u32(len(s.shapes) - 1))
+	id := Shape_Id(u32(len(s.shapes) - 1))
+	append(&s.order, id)
+	return id
 }
 
 @(test)

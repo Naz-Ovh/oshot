@@ -55,7 +55,7 @@ test_three_ticks_then_undo_restores :: proc(t: ^testing.T) {
 	s.tool = .Select
 	id := test_rect(&s, {20, 20}, {120, 120})
 	s.shapes[0].style.width = 4 * s.ui_scale
-	s.selected = id
+	pick_one(&s, id)
 	start := s.shapes[0].style.width
 	update(&s, []Event{Pointer_Scroll{pos = {50, 50}, steps = 1}})
 	update(&s, []Event{Pointer_Scroll{pos = {50, 50}, steps = 1}})

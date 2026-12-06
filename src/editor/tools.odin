@@ -21,7 +21,7 @@ select_color :: proc(s: ^State, index: int) -> raster.Rect {
 	return apply_color(s, PALETTE[index])
 }
 
-// Applies a color as current, restyling the selection or the text being typed.
+// Applies a color as current, restyling the picked shapes or the text being typed.
 apply_color :: proc(s: ^State, color: u32) -> raster.Rect {
 	s.style.color = color
 	if s.typed.active {
@@ -38,32 +38,58 @@ apply_color :: proc(s: ^State, color: u32) -> raster.Rect {
 		}
 		return {}
 	}
-	if s.selected == NO_SHAPE {
-		return {}
-	}
-	return apply_style(s, Style{color = color, width = s.style.width})
+	return restyle_picked(s, Style{color = color, width = s.style.width})
 }
 
-// set_color applies a picked color as one undo step: the text being typed, or the selection.
+// set_color applies a picked color as one undo step: the text being typed, or the picked shapes.
 set_color :: proc(s: ^State, color: u32) -> raster.Rect {
 	return apply_color(s, color)
 }
 
-// Applies a full style as current, and to the selected shape if any (recorded in history).
+// restyle_picked applies a style to every picked shape as one undo step.
+restyle_picked :: proc(s: ^State, style: Style) -> raster.Rect {
+	if len(s.picked) == 0 {
+		return {}
+	}
+	dirty: raster.Rect
+	members := 0
+	// Collect the ids first; array iteration must not observe edits to the picked set.
+	for id in s.picked {
+		shape := shape_mut(s, id)
+		if shape == nil || !shape.alive {
+			continue
+		}
+		old := shape.style
+		if old == style {
+			continue
+		}
+		before := shape_bounds(s, id)
+		shape.style = style
+		push_edit_direct(s, Edit_Style{id = id, before = old, after = style})
+		members += 1
+		sync_shape_run(s, shape)
+		if is_effect(shape) {
+			effect_recompute(s, id)
+		}
+		after := shape_bounds(s, id)
+		d := raster.rect_union(before, after)
+		rebuild_layer(s, d)
+		dirty = raster.rect_union(dirty, d)
+	}
+	if members == 0 {
+		return {}
+	}
+	if members > 1 {
+		append(&s.undo_stack, Edit_Group{count = u32(members)})
+	}
+	return grow_ui(s, dirty)
+}
+
+// Applies a full style as current, and to the picked shapes if any (recorded in history).
 @(private)
 apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 	s.style = style
-	if s.selected == NO_SHAPE {
-		return {}
-	}
-	shape := shape_mut(s, s.selected)
-	if shape == nil || !shape.alive {
-		return {}
-	}
-	if shape.style == style {
-		return {}
-	}
-	return restyle_shape(s, s.selected, style)
+	return restyle_picked(s, style)
 }
 
 // Restyles one shape and records an Edit_Style; returns the dirty rect.
@@ -123,7 +149,7 @@ is_effect :: proc(shape: ^Shape) -> bool {
 	return false
 }
 
-// Sets the active tool and clears shape selection.
+// Sets the active tool and clears the picked set.
 set_tool :: proc(s: ^State, tool: Tool) -> raster.Rect {
 	dirty: raster.Rect
 	if s.typed.active {
@@ -135,29 +161,40 @@ set_tool :: proc(s: ^State, tool: Tool) -> raster.Rect {
 	}
 	s.symbol_index = -1
 	s.tool = tool
-	if s.selected != NO_SHAPE {
-		dirty = raster.rect_union(dirty, grow_ui(s, shape_bounds(s, s.selected)))
-		s.selected = NO_SHAPE
+	for id in s.picked {
+		dirty = raster.rect_union(dirty, grow_ui(s, shape_bounds(s, id)))
 	}
+	pick_clear(s)
 	return dirty
 }
 
-// Deletes the selected shape; returns the dirty rect.
+// delete_selected deletes the picked shapes as one undo step; returns the dirty rect.
 delete_selected :: proc(s: ^State) -> raster.Rect {
-	if s.selected == NO_SHAPE {
+	if len(s.picked) == 0 {
 		return {}
 	}
-	shape := shape_mut(s, s.selected)
-	if shape == nil || !shape.alive {
-		s.selected = NO_SHAPE
+	dirty: raster.Rect
+	members := 0
+	for id in s.picked {
+		shape := shape_mut(s, id)
+		if shape == nil || !shape.alive {
+			continue
+		}
+		bounds := shape_bounds(s, id)
+		shape.alive = false
+		push_edit_direct(s, Edit_Delete{id = id})
+		members += 1
+		dirty = raster.rect_union(dirty, bounds)
+	}
+	if members == 0 {
 		return {}
 	}
-	bounds := shape_bounds(s, s.selected)
-	shape.alive = false
-	push_edit(s, Edit_Delete{id = s.selected})
-	s.selected = NO_SHAPE
-	rebuild_layer(s, bounds)
-	return grow_ui(s, bounds)
+	if members > 1 {
+		append(&s.undo_stack, Edit_Group{count = u32(members)})
+	}
+	pick_clear(s)
+	rebuild_layer(s, dirty)
+	return grow_ui(s, dirty)
 }
 
 // Starts a shape drag for a drawing tool at p.
@@ -326,24 +363,27 @@ commit_shape :: proc(s: ^State, kind: Shape_Kind) -> raster.Rect {
 		kind = kind,
 		style = Style{color = s.style.color, width = s.sizes[size_kind] * s.ui_scale},
 		alive = true,
+		seq = next_seq(s, size_kind),
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
+	push_order(s, id)
 	sync_shape_run(s, &s.shapes[len(s.shapes) - 1])
 	add_to_layer(s, id)
 	push_edit(s, Edit_Add{id = id})
+	pick_one(s, id)
 	return grow_ui(s, shape_bounds(s, id))
 }
 
-// Returns the topmost alive shape under p, or NO_SHAPE.
+// Returns the next per-kind sequence number, incrementing the counter.
+next_seq :: proc(s: ^State, kind: Size_Kind) -> u16 {
+	s.seq[kind] += 1
+	return s.seq[kind]
+}
+
+// Returns the topmost visible shape under p, or NO_SHAPE.
 topmost_hit :: proc(s: ^State, p: Point) -> Shape_Id {
-	for i := len(s.shapes) - 1; i >= 0; i -= 1 {
-		id := Shape_Id(u32(i))
-		if shape_hit(s, id, p) {
-			return id
-		}
-	}
-	return NO_SHAPE
+	return topmost_pickable(s, p)
 }
 
 // Grows a rect by the UI margin so toolbars and dashed boxes repaint cleanly.

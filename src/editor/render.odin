@@ -48,8 +48,12 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 	if !raster.rect_empty(raster.rect_intersect(grown(s, s.selection), source)) {
 		draw_selection(s, target, origin)
 	}
-	if !raster.rect_empty(raster.rect_intersect(grow_ui(s, shape_bounds(s, s.selected)), source)) {
-		draw_selected_box(s, target, origin)
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(transform_dirty_rect(s)), source)) {
+		draw_transform(s, target, origin)
+	}
+	if s.marquee.active &&
+	   !raster.rect_empty(raster.rect_intersect(overlay_margin(marquee_dirty(s)), source)) {
+		draw_marquee(s, target, origin)
 	}
 	if !raster.rect_empty(raster.rect_intersect(overlay_margin(size_label_rect(s)), source)) {
 		draw_size_label(s, target, origin)
@@ -201,22 +205,4 @@ draw_selection :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
 			raster.stroke_rect(target, box, 1, HANDLE_EDGE)
 		}
 	}
-}
-
-// Draws a dashed box around the selected shape.
-draw_selected_box :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
-	if s.selected == NO_SHAPE {
-		return
-	}
-	bounds := shape_bounds(s, s.selected)
-	if raster.rect_empty(bounds) {
-		return
-	}
-	local := raster.Rect {
-		bounds.x - origin[0] - 2,
-		bounds.y - origin[1] - 2,
-		bounds.w + 4,
-		bounds.h + 4,
-	}
-	dashed_rect(target, local, 1, BORDER_COLOR)
 }

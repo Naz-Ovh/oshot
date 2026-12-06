@@ -56,8 +56,9 @@ Marker_Shape :: struct {
 
 // Text_Shape is a text run placed with its top-left at pos.
 Text_Shape :: struct {
-	run: Text_Run_Id,
-	pos: Point,
+	run:    Text_Run_Id,
+	pos:    Point,
+	symbol: bool, // true for a placed symbol glyph, sized as Symbol
 }
 
 // Badge_Shape is a filled circle with a number and an optional pointer tip.
@@ -103,6 +104,8 @@ Shape :: struct {
 	style:  Style,
 	offset: Point, // applied by moves; points stay as drawn
 	alive:  bool, // false after delete; undo sets it back
+	hidden: bool, // not drawn, hit or exported
+	seq:    u16, // per-kind counter, for layer names
 }
 
 // Shape_Id is a stable index into State.shapes.
@@ -240,7 +243,7 @@ shape_hit :: proc(s: ^State, id: Shape_Id, p: Point) -> bool {
 		return false
 	}
 	shape := &s.shapes[index]
-	if !shape.alive {
+	if !shape.alive || shape.hidden {
 		return false
 	}
 	threshold := max(shape.style.width / 2, f32(s.hit_radius))

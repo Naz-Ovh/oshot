@@ -23,6 +23,20 @@ point_in :: proc "contextless" (r: raster.Rect, p: Point) -> bool {
 	return p[0] >= f32(r.x) && p[0] < f32(r.x + r.w) && p[1] >= f32(r.y) && p[1] < f32(r.y + r.h)
 }
 
+// on_selection_border reports whether p is on the selection's border band (not a handle).
+on_selection_border :: proc "contextless" (s: ^State, p: Point) -> bool {
+	if raster.rect_empty(s.selection) {
+		return false
+	}
+	r := s.selection
+	b := f32(6 * s.ui_scale)
+	in_x := p[0] >= f32(r.x) - b && p[0] <= f32(r.x + r.w) + b
+	in_y := p[1] >= f32(r.y) - b && p[1] <= f32(r.y + r.h) + b
+	on_h := in_x && (abs(p[1] - f32(r.y)) <= b || abs(p[1] - f32(r.y + r.h)) <= b)
+	on_v := in_y && (abs(p[0] - f32(r.x)) <= b || abs(p[0] - f32(r.x + r.w)) <= b)
+	return on_h || on_v
+}
+
 // Returns whether the point lies within radius of an axis-aligned circle.
 near :: proc "contextless" (p, center: Point, radius: f32) -> bool {
 	dx := p[0] - center[0]
