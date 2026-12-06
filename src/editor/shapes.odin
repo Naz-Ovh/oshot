@@ -60,11 +60,13 @@ Text_Shape :: struct {
 	pos: Point,
 }
 
-// Badge_Shape is a filled circle with a white number at center.
+// Badge_Shape is a filled circle with a number and an optional pointer tip.
 Badge_Shape :: struct {
-	run:    Text_Run_Id,
-	center: Point,
-	number: u32,
+	run:     Text_Run_Id,
+	center:  Point,
+	tip:     Point,
+	has_tip: bool,
+	number:  u32,
 }
 
 // Blur_Shape is a blurred copy of the capture under the rect a..b.
@@ -189,17 +191,23 @@ shape_bounds_value :: proc(s: ^State, shape: ^Shape) -> raster.Rect {
 			x1 = max(x1, p[0] + ox)
 			y1 = max(y1, p[1] + oy)
 		}
-		pad = max(pad, shape.style.width * 2)
+		pad = max(pad, shape.style.width / 2)
 	case Text_Shape:
 		return text_shape_bounds(s, k.run, {k.pos[0] + ox, k.pos[1] + oy})
 	case Badge_Shape:
-		r := badge_radius(s, shape.style.width)
-		return raster.Rect {
-			i32(math.floor(k.center[0] + ox - r)),
-			i32(math.floor(k.center[1] + oy - r)),
-			i32(math.ceil(2 * r)) + 2,
-			i32(math.ceil(2 * r)) + 2,
+		r := badge_radius_px(shape)
+		cx := k.center[0] + ox
+		cy := k.center[1] + oy
+		x0, y0, x1, y1 = cx - r, cy - r, cx + r, cy + r
+		if k.has_tip {
+			tx := k.tip[0] + ox
+			ty := k.tip[1] + oy
+			x0 = min(x0, tx)
+			y0 = min(y0, ty)
+			x1 = max(x1, tx)
+			y1 = max(y1, ty)
 		}
+		pad = max(pad, 2)
 	case Blur_Shape:
 		x0 = min(k.a[0], k.b[0]) + ox
 		y0 = min(k.a[1], k.b[1]) + oy
@@ -303,7 +311,7 @@ shape_hit :: proc(s: ^State, id: Shape_Id, p: Point) -> bool {
 			k.count,
 			shape.offset,
 			p,
-			max(shape.style.width * 2, f32(s.hit_radius)),
+			max(shape.style.width / 2, f32(s.hit_radius)),
 		)
 	case Text_Shape:
 		b := text_shape_bounds(s, k.run, {k.pos[0] + shape.offset[0], k.pos[1] + shape.offset[1]})
@@ -311,8 +319,18 @@ shape_hit :: proc(s: ^State, id: Shape_Id, p: Point) -> bool {
 	case Badge_Shape:
 		cx := k.center[0] + shape.offset[0]
 		cy := k.center[1] + shape.offset[1]
-		r := badge_radius(s, shape.style.width)
-		return seg_dist(p[0], p[1], {cx, cy}, {cx, cy}) <= r
+		r := badge_radius_px(shape)
+		if seg_dist(p[0], p[1], {cx, cy}, {cx, cy}) <= r + f32(s.hit_radius) {
+			return true
+		}
+		if k.has_tip {
+			tx := k.tip[0] + shape.offset[0]
+			ty := k.tip[1] + shape.offset[1]
+			if seg_dist(p[0], p[1], {cx, cy}, {tx, ty}) <= shape.style.width / 4 {
+				return true
+			}
+		}
+		return false
 	case Blur_Shape:
 		return point_in(rect_of(k.a, k.b, shape.offset), p)
 	case Pixelate_Shape:

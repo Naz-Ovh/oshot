@@ -22,11 +22,11 @@ press_text :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) 
 // Starts a new text shape at p and begins typing.
 @(private)
 new_text_at :: proc(s: ^State, p: Point) -> raster.Rect {
-	size := text_size_for(s, s.style.width)
+	size := s.sizes[.Text] * s.ui_scale
 	run := new_run(s, "", size, s.style.color)
 	shape := Shape {
 		kind = Text_Shape{run = run, pos = p},
-		style = Style{color = s.style.color, width = s.style.width},
+		style = Style{color = s.style.color, width = size},
 		alive = true,
 	}
 	append(&s.shapes, shape)
@@ -198,21 +198,22 @@ type_delete_word :: proc(s: ^State) -> raster.Rect {
 	return grow_ui(s, raster.rect_union(before, after))
 }
 
-// Places a numbered badge at p.
+// Places the next numbered badge centered at p.
 press_badge :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	number := next_badge_number(s)
-	size := badge_radius(s, s.style.width) * 1.2
+	width := s.sizes[.Badge] * s.ui_scale
 	color := badge_number_color(s.style.color)
-	run := new_run(s, int_text(number), size, color)
+	run := new_run(s, int_text(number), width * 0.55, color)
 	shape := Shape {
 		kind = Badge_Shape{run = run, center = p, number = number},
-		style = Style{color = s.style.color, width = s.style.width},
+		style = Style{color = s.style.color, width = width},
 		alive = true,
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
 	add_to_layer(s, id)
 	push_edit(s, Edit_Add{id = id})
+	s.selected = id
 	return grow_ui(s, shape_bounds(s, id)), .None
 }
 
@@ -221,17 +222,18 @@ place_symbol :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish
 	if s.symbol_index < 0 || s.symbol_index >= 12 {
 		return {}, .None
 	}
-	size := text_size_for(s, s.style.width) * 1.5
+	size := s.sizes[.Symbol] * s.ui_scale
 	symbols := SYMBOLS
 	run := new_run(s, symbols[s.symbol_index], size, s.style.color)
 	shape := Shape {
 		kind = Text_Shape{run = run, pos = p},
-		style = Style{color = s.style.color, width = s.style.width},
+		style = Style{color = s.style.color, width = size},
 		alive = true,
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
 	add_to_layer(s, id)
 	push_edit(s, Edit_Add{id = id})
+	s.selected = id
 	return grow_ui(s, shape_bounds(s, id)), .None
 }

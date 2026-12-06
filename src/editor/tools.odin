@@ -3,37 +3,48 @@ package editor
 import "../raster"
 import "core:math"
 
-// Selects a color index and returns the dirty rect (restyling a selection if any).
+// Returns the current logical size of a kind.
+logical_size :: proc "contextless" (s: ^State, kind: Size_Kind) -> f32 {
+	return s.sizes[kind]
+}
+
+// Returns a kind's logical size in capture pixels.
+kind_size_px :: proc "contextless" (s: ^State, kind: Size_Kind) -> f32 {
+	return s.sizes[kind] * s.ui_scale
+}
+
+// Selects a palette color index and returns the dirty rect (restyling the selection if any).
 select_color :: proc(s: ^State, index: int) -> raster.Rect {
 	if index < 0 || index >= len(PALETTE) {
 		return {}
 	}
-	return apply_style(s, Style{color = PALETTE[index], width = s.style.width})
+	return apply_color(s, PALETTE[index])
 }
 
-// Steps the width by +/- one and returns the dirty rect.
-step_width :: proc(s: ^State, direction: i32) -> raster.Rect {
-	index := current_width_index(s, s.style.width)
-	index = clamp(index + int(direction), 0, len(WIDTHS) - 1)
-	return apply_style(s, Style{color = s.style.color, width = WIDTHS[index] * s.ui_scale})
-}
-
-// Returns the index of the current width in WIDTHS.
-@(private)
-current_width_index :: proc(s: ^State, width: f32) -> int {
-	best := 0
-	best_dist := f32(1e18)
-	for w, i in WIDTHS {
-		dist := abs(w * s.ui_scale - width)
-		if dist < best_dist {
-			best_dist = dist
-			best = i
+// Applies a color as current, restyling the selection or the text being typed.
+apply_color :: proc(s: ^State, color: u32) -> raster.Rect {
+	s.style.color = color
+	if s.typed.active {
+		index := int(u32(s.typed.shape))
+		if index < len(s.shapes) {
+			if ts, is_text := s.shapes[index].kind.(Text_Shape); is_text {
+				before := shape_bounds_value(s, &s.shapes[index])
+				set_run_style(s, ts.run, s.sizes[.Text] * s.ui_scale, color)
+				after := shape_bounds_value(s, &s.shapes[index])
+				dirty := raster.rect_union(before, after)
+				rebuild_layer(s, dirty)
+				return grow_ui(s, dirty)
+			}
 		}
+		return {}
 	}
-	return best
+	if s.selected == NO_SHAPE {
+		return {}
+	}
+	return apply_style(s, Style{color = color, width = s.style.width})
 }
 
-// Applies a style as current, and to the selected shape if any (recorded in history).
+// Applies a full style as current, and to the selected shape if any (recorded in history).
 @(private)
 apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 	s.style = style
@@ -44,32 +55,67 @@ apply_style :: proc(s: ^State, style: Style) -> raster.Rect {
 	if shape == nil || !shape.alive {
 		return {}
 	}
-	before := shape_bounds(s, s.selected)
-	old := shape.style
-	if old == style {
+	if shape.style == style {
 		return {}
 	}
-	shape.style = style
-	push_edit(s, Edit_Style{id = s.selected, before = old, after = style})
-	// Text size follows the width setting; effects recompute their strength.
-	switch k in shape.kind {
-	case Text_Shape:
-		set_run_style(s, k.run, text_size_for(s, s.style.width), style.color)
-	case Badge_Shape:
-		set_run_style(
-			s,
-			k.run,
-			badge_radius(s, style.width) * 1.2,
-			badge_number_color(style.color),
-		)
-	case Blur_Shape, Pixelate_Shape:
-		effect_recompute(s, s.selected)
-	case Rect_Shape, Ellipse_Shape, Line_Shape, Arrow_Shape, Pen_Shape, Marker_Shape:
+	return restyle_shape(s, s.selected, style)
+}
+
+// Restyles one shape and records an Edit_Style; returns the dirty rect.
+restyle_shape :: proc(s: ^State, id: Shape_Id, style: Style) -> raster.Rect {
+	shape := shape_mut(s, id)
+	if shape == nil || !shape.alive {
+		return {}
 	}
-	after := shape_bounds(s, s.selected)
+	before := shape_bounds(s, id)
+	old := shape.style
+	shape.style = style
+	push_edit(s, Edit_Style{id = id, before = old, after = style})
+	sync_shape_run(s, shape)
+	if is_effect(shape) {
+		effect_recompute(s, id)
+	}
+	after := shape_bounds(s, id)
 	dirty := raster.rect_union(before, after)
 	rebuild_layer(s, dirty)
 	return grow_ui(s, dirty)
+}
+
+// Sets a shape's run size and color to match its current style.
+sync_shape_run :: proc(s: ^State, shape: ^Shape) {
+	switch k in shape.kind {
+	case Text_Shape:
+		set_run_style(s, k.run, shape.style.width, shape.style.color)
+	case Badge_Shape:
+		set_run_style(s, k.run, shape.style.width * 0.55, badge_number_color(shape.style.color))
+	case Rect_Shape,
+	     Ellipse_Shape,
+	     Line_Shape,
+	     Arrow_Shape,
+	     Pen_Shape,
+	     Marker_Shape,
+	     Blur_Shape,
+	     Pixelate_Shape:
+	}
+}
+
+// Reports whether a shape is a blur or pixelate effect.
+@(private)
+is_effect :: proc(shape: ^Shape) -> bool {
+	switch _ in shape.kind {
+	case Blur_Shape, Pixelate_Shape:
+		return true
+	case Rect_Shape,
+	     Ellipse_Shape,
+	     Line_Shape,
+	     Arrow_Shape,
+	     Pen_Shape,
+	     Marker_Shape,
+	     Text_Shape,
+	     Badge_Shape:
+		return false
+	}
+	return false
 }
 
 // Sets the active tool and clears shape selection.
@@ -160,6 +206,16 @@ append_point :: proc(s: ^State, p: Point) -> raster.Rect {
 	return raster.rect_union(previous, live_bounds(s))
 }
 
+// Returns the capture-pixel size for a tool from the state's sizes.
+@(private)
+tool_size_px :: proc "contextless" (s: ^State, tool: Tool) -> f32 {
+	kind, ok := size_kind_for_tool(tool)
+	if !ok {
+		return s.style.width
+	}
+	return s.sizes[kind] * s.ui_scale
+}
+
 // Finishes the live shape: commits it if big enough, else drops it. Returns the dirty rect.
 finish_shape :: proc(s: ^State) -> raster.Rect {
 	k := s.drawing
@@ -246,7 +302,8 @@ points_bounds_of_recovered :: proc(s: ^State, kind: Tool, first, count: u32) -> 
 	if count == 0 {
 		return {}
 	}
-	pad := (s.style.width * 2 if kind == .Marker else s.style.width) + 2
+	width := tool_size_px(s, kind)
+	pad := (width * 2 if kind == .Marker else width) + 2
 	p := s.points[first]
 	return raster.Rect {
 		i32(math.floor(p[0] - pad)),
@@ -259,13 +316,15 @@ points_bounds_of_recovered :: proc(s: ^State, kind: Tool, first, count: u32) -> 
 // Appends a shape, draws it into the layer, and records history; returns its dirty bounds.
 @(private)
 commit_shape :: proc(s: ^State, kind: Shape_Kind) -> raster.Rect {
+	size_kind := size_kind_for_shape(kind)
 	shape := Shape {
-		kind  = kind,
-		style = s.style,
+		kind = kind,
+		style = Style{color = s.style.color, width = s.sizes[size_kind] * s.ui_scale},
 		alive = true,
 	}
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
+	sync_shape_run(s, &s.shapes[len(s.shapes) - 1])
 	add_to_layer(s, id)
 	push_edit(s, Edit_Add{id = id})
 	return grow_ui(s, shape_bounds(s, id))

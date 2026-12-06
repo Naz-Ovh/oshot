@@ -2,15 +2,6 @@ package raster
 
 import "core:math"
 
-// Returns the signed distance from a point to a rounded box of half size with corner radius.
-@(private)
-round_box_distance :: proc "contextless" (px, py, half_w, half_h, radius: f32) -> f32 {
-	qx := abs(px) - (half_w - radius)
-	qy := abs(py) - (half_h - radius)
-	outside := math.sqrt(max(qx, 0) * max(qx, 0) + max(qy, 0) * max(qy, 0)) + min(max(qx, qy), 0)
-	return outside - radius
-}
-
 // Fills an anti-aliased rounded rectangle (r is x0,y0,x1,y1) into the mask; returns the touched box.
 mask_round_rect :: proc(m: Mask, r: [4]f32, radius: f32) -> Rect {
 	x0, y0 := min(r[0], r[2]), min(r[1], r[3])
@@ -31,7 +22,7 @@ mask_round_rect :: proc(m: Mask, r: [4]f32, radius: f32) -> Rect {
 		py := f32(y) + 0.5 - cy
 		for x in bounds.x ..< bounds.x + bounds.w {
 			px := f32(x) + 0.5 - cx
-			d := round_box_distance(px, py, half_w, half_h, corner)
+			d := round_box_sdf(px, py, half_w, half_h, corner)
 			mask_put(m, x, y, edge_coverage(d))
 		}
 	}
@@ -63,7 +54,7 @@ mask_round_rect_stroke :: proc(m: Mask, r: [4]f32, radius: f32, thickness: f32) 
 		py := f32(y) + 0.5 - cy
 		for x in bounds.x ..< bounds.x + bounds.w {
 			px := f32(x) + 0.5 - cx
-			d := round_box_distance(px, py, half_w, half_h, corner)
+			d := round_box_sdf(px, py, half_w, half_h, corner)
 			mask_put(m, x, y, edge_coverage(abs(d) - half_thickness))
 		}
 	}

@@ -121,13 +121,6 @@ set_run_style :: proc(s: ^State, id: Text_Run_Id, size_px: f32, color: u32) {
 	run.requested = false
 }
 
-// Returns the text size for the current width setting.
-text_size_for :: proc(s: ^State, width: f32) -> f32 {
-	index := current_width_index(s, width)
-	sizes := [5]f32{14, 18, 24, 32, 48}
-	return sizes[index] * s.ui_scale
-}
-
 // Fills the request buffer with runs that need (re)rasterizing; returns a slice of it.
 collect_requests :: proc(s: ^State) -> []Text_Request {
 	count := 0

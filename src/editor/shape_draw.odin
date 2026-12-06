@@ -64,7 +64,7 @@ draw_shape_value :: proc(
 	case Pen_Shape:
 		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, half)
 	case Marker_Shape:
-		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, shape.style.width * 2)
+		bounds = draw_polyline(s, k.first, k.count, mask, ox, oy, shape.style.width / 2)
 		color = raster.premultiply((shape.style.color & 0x00FF_FFFF) | 0x6600_0000)
 	case Text_Shape:
 		draw_text_shape(s, k, dst, local_offset, clip)

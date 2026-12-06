@@ -63,6 +63,12 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 	if !raster.rect_empty(raster.rect_intersect(symbol_panel_rect(s), source)) {
 		draw_symbols(s, target, origin)
 	}
+	if !raster.rect_empty(raster.rect_intersect(size_hud_rect(s), source)) {
+		draw_size_hud(s, target, origin)
+	}
+	if !raster.rect_empty(raster.rect_intersect(pointer_ring_rect(s), source)) {
+		draw_pointer_ring(s, target, origin)
+	}
 }
 
 // Returns a Shape value for the live drawing.

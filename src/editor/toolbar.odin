@@ -171,10 +171,10 @@ press_button :: proc(s: ^State, button: Button) -> (dirty: raster.Rect, finish: 
 		d := select_color(s, index)
 		return raster.rect_union(invalidate, d), .None
 	case .Thinner:
-		d := step_width(s, -1)
+		d := step_size(s, -1)
 		return raster.rect_union(invalidate, d), .None
 	case .Thicker:
-		d := step_width(s, 1)
+		d := step_size(s, 1)
 		return raster.rect_union(invalidate, d), .None
 	case .Undo:
 		d := undo(s)

@@ -12,6 +12,9 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	old_selected := s.selected
 	old_selected_box := grow_ui(s, shape_bounds(s, s.selected))
 	old_caret := caret_rect(s)
+	old_hud := size_hud_rect(s)
+	old_ring := pointer_ring_rect(s)
+	s.hud.changed = false
 	finished := false
 	for ev in events {
 		if finished {
@@ -44,9 +47,13 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			}
 			result.dirty = raster.rect_union(result.dirty, d)
 		case Pointer_Scroll:
-		// Later targets resize the active tool here.
+			result.dirty = raster.rect_union(result.dirty, pointer_scroll(s, e))
 		case Timer_Fired:
-		// Later targets hide the HUD and tooltip here.
+			#partial switch e.timer {
+			case .Hud:
+				result.dirty = raster.rect_union(result.dirty, hud_hide(s))
+			case .Tooltip:
+			}
 		}
 	}
 	result.cursor = compute_cursor(s)
@@ -75,8 +82,39 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 			raster.rect_union(old_selected_box, new_selected_box),
 		)
 	}
+	// Dirty a HUD or ring that moved, appeared or disappeared.
+	if old_hud != size_hud_rect(s) {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(grow_ui(s, old_hud), grow_ui(s, size_hud_rect(s))),
+		)
+	}
+	if old_ring != pointer_ring_rect(s) {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(old_ring, pointer_ring_rect(s)),
+		)
+	}
+	// Arm or cancel the HUD timer when the readout changed or hid.
+	if s.hud.changed {
+		result.timers[.Hud] = Timer_Change {
+			action = .Arm,
+			ms     = HUD_MS,
+		}
+	} else if !s.hud.visible && !raster.rect_empty(old_hud) {
+		result.timers[.Hud] = Timer_Change {
+			action = .Cancel,
+		}
+	}
 	result.text_requests = collect_requests(s)
 	return
+}
+
+// pointer_scroll resizes the active size by the wheel's steps.
+@(private)
+pointer_scroll :: proc(s: ^State, e: Pointer_Scroll) -> raster.Rect {
+	s.pointer = e.pos
+	return step_size(s, e.steps)
 }
 
 // Keeps the size label run in sync with the selection size.
@@ -444,9 +482,9 @@ char_key :: proc(s: ^State, e: Key_Press) -> raster.Rect {
 	case 'x':
 		return set_tool(s, .Pixelate)
 	case '[':
-		return step_width(s, -1)
+		return step_size(s, -1)
 	case ']':
-		return step_width(s, 1)
+		return step_size(s, 1)
 	case '1' ..= '8':
 		return select_color(s, int(e.char - '1'))
 	}

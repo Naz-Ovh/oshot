@@ -164,6 +164,7 @@ State :: struct {
 	layer:                   raster.Pixels, // image-sized, premultiplied, zeroed
 	tool:                    Tool,
 	style:                   Style,
+	sizes:                   [Size_Kind]f32, // logical sizes per kind
 	selected:                Shape_Id, // or NO_SHAPE
 	drawing:                 Shape_Known, // the live shape being dragged
 	shape_dragging:          bool, // Select tool moving a shape
@@ -174,6 +175,8 @@ State :: struct {
 	point_has_last:          bool,
 	undo_stack:              [dynamic]Edit,
 	redo_stack:              [dynamic]Edit,
+	hud:                     Hud, // size readout state
+	coalesce:                Coalesce, // in-progress size coalescing for undo
 
 	// Text runs and their rasterized bitmaps.
 	runs:                    [dynamic]Text_Run,
@@ -186,6 +189,35 @@ State :: struct {
 	symbol_picker:           Symbol_Picker, // open symbols panel state
 	symbol_index:            int, // chosen symbol index, or -1
 	size_label:              Text_Run_Id, // size label run, or NO_RUN
+}
+
+// Hud_Limit marks whether the last size step reached a slice edge.
+Hud_Limit :: enum u8 {
+	None,
+	Min,
+	Max,
+}
+
+// Hud is the size readout shown after a size change.
+Hud :: struct {
+	visible:     bool,
+	kind:        Size_Kind,
+	value:       f32, // logical size
+	count:       i32, // shapes resized; more than one adds a prefix
+	limit:       Hud_Limit,
+	changed:     bool, // a change happened this update (arms the timer)
+	label_run:   Text_Run_Id,
+	value_run:   Text_Run_Id,
+	limit_run:   Text_Run_Id,
+	preview_run: Text_Run_Id,
+}
+
+// Coalesce tracks consecutive size edits that merge into one undo step.
+Coalesce :: struct {
+	active: bool,
+	kind:   Size_Kind,
+	shapes: bool, // true when coalescing a shape restyle
+	id:     Shape_Id, // the restyled shape, or NO_SHAPE for the tool size
 }
 
 // Shape_Known is the in-progress drawing: a kind plus the points captured so far.
@@ -253,9 +285,3 @@ PALETTE := [8]u32 {
 	0xFF00_0000, // black
 	0xFFFF_FFFF, // white
 }
-
-// WIDTHS lists the stroke widths in logical pixels.
-WIDTHS := [5]f32{2, 4, 6, 10, 16}
-
-// DEFAULT_WIDTH_INDEX selects the 4-pixel width by default.
-DEFAULT_WIDTH_INDEX :: 1

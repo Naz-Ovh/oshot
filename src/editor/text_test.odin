@@ -123,11 +123,11 @@ test_int_text :: proc(t: ^testing.T) {
 @(test)
 test_text_size_for_width :: proc(t: ^testing.T) {
 	s := test_state(100, 100)
-	expected := [5]f32{14, 18, 24, 32, 48}
-	for w, i in WIDTHS {
-		s.style.width = w * s.ui_scale
-		testing.expect_value(t, text_size_for(&s, s.style.width), expected[i] * s.ui_scale)
-	}
+	// The text kind now stores its own size directly; the settings width seeds only strokes.
+	s.sizes[.Text] = 30
+	new_text_at(&s, {10, 10})
+	ts := s.shapes[0].kind.(Text_Shape)
+	testing.expect_value(t, s.runs[int(u32(ts.run))].size_px, 30 * s.ui_scale)
 }
 
 @(test)

@@ -3,16 +3,6 @@ package editor
 import "../raster"
 import "base:runtime"
 
-// Blur_Strength returns the blur radius in capture pixels for a stroke width.
-blur_radius :: proc(width: f32) -> i32 {
-	return max(6, i32(2 * width))
-}
-
-// pixelate_block returns the pixelate cell size in capture pixels for a stroke width.
-pixelate_block :: proc(width: f32) -> i32 {
-	return max(8, i32(3 * width))
-}
-
 // Computes an effect's cache from the capture at the shape's current position.
 effect_recompute :: proc(s: ^State, id: Shape_Id) {
 	index := int(u32(id))
@@ -41,13 +31,14 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 			height = r.h,
 			stride = r.w,
 		}
-		scratch := ensure_blur_scratch(s, r, blur_radius(shape.style.width))
+		radius := blur_radius_px(shape)
+		scratch := ensure_blur_scratch(s, r, radius)
 		if scratch == nil {
 			delete(cache_data, s.bitmap_allocator)
 			shape.kind = blur
 			return
 		}
-		if !raster.blur_rect(cache, s.image, r, blur_radius(shape.style.width), scratch) {
+		if !raster.blur_rect(cache, s.image, r, radius, scratch) {
 			delete(cache_data, s.bitmap_allocator)
 			shape.kind = blur
 			return
@@ -75,7 +66,7 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 			height = r.h,
 			stride = r.w,
 		}
-		raster.pixelate_rect(cache, s.image, r, pixelate_block(shape.style.width))
+		raster.pixelate_rect(cache, s.image, r, i32(max(shape.style.width, 1)))
 		pix.cache = cache
 		pix.cache_valid = true
 		shape.kind = pix
@@ -88,6 +79,12 @@ effect_recompute :: proc(s: ^State, id: Shape_Id) {
 	     Text_Shape,
 	     Badge_Shape:
 	}
+}
+
+// Returns the blur radius in capture pixels from a blur shape's stroke width.
+@(private)
+blur_radius_px :: proc(shape: ^Shape) -> i32 {
+	return max(1, i32(shape.style.width + 0.5))
 }
 
 // Returns the capture-space rect an effect covers (including offset).

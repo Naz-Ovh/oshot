@@ -41,10 +41,13 @@ Edit :: union {
 	Edit_Text,
 }
 
-// Records an edit and clears the redo stack.
+// Records an edit and clears the redo stack and any size coalescing.
 push_edit :: proc(s: ^State, edit: Edit) {
 	append(&s.undo_stack, edit)
 	clear(&s.redo_stack)
+	s.coalesce = Coalesce {
+		id = NO_SHAPE,
+	}
 }
 
 // Undoes the last edit; returns the dirty rect it changed.
@@ -85,25 +88,7 @@ apply_edit :: proc(s: ^State, edit: Edit, forward: bool) -> raster.Rect {
 	case Edit_Style:
 		if shape := shape_mut(s, e.id); shape != nil {
 			shape.style = e.after if forward else e.before
-			switch k in shape.kind {
-			case Text_Shape:
-				set_run_style(s, k.run, text_size_for(s, shape.style.width), shape.style.color)
-			case Badge_Shape:
-				set_run_style(
-					s,
-					k.run,
-					badge_radius(s, shape.style.width) * 1.2,
-					badge_number_color(shape.style.color),
-				)
-			case Rect_Shape,
-			     Ellipse_Shape,
-			     Line_Shape,
-			     Arrow_Shape,
-			     Pen_Shape,
-			     Marker_Shape,
-			     Blur_Shape,
-			     Pixelate_Shape:
-			}
+			sync_shape_run(s, shape)
 		}
 	case Edit_Text:
 		if shape := shape_mut(s, e.id); shape != nil {

@@ -83,10 +83,10 @@ test_style_undo_updates_text_run :: proc(t: ^testing.T) {
 	push_edit(&s, Edit_Style{id = id, before = before, after = after})
 	undo(&s)
 	testing.expect_value(t, s.runs[int(u32(ts.run))].color, before.color)
-	testing.expect_value(t, s.runs[int(u32(ts.run))].size_px, text_size_for(&s, before.width))
+	testing.expect_value(t, s.runs[int(u32(ts.run))].size_px, before.width)
 	redo(&s)
 	testing.expect_value(t, s.runs[int(u32(ts.run))].color, after.color)
-	testing.expect_value(t, s.runs[int(u32(ts.run))].size_px, text_size_for(&s, after.width))
+	testing.expect_value(t, s.runs[int(u32(ts.run))].size_px, after.width)
 }
 
 @(test)
@@ -120,16 +120,8 @@ test_style_undo_updates_badge_run :: proc(t: ^testing.T) {
 	push_edit(&s, Edit_Style{id = id, before = before, after = after})
 	undo(&s)
 	testing.expect_value(t, s.runs[int(u32(badge.run))].color, badge_number_color(before.color))
-	testing.expect_value(
-		t,
-		s.runs[int(u32(badge.run))].size_px,
-		badge_radius(&s, before.width) * 1.2,
-	)
+	testing.expect_value(t, s.runs[int(u32(badge.run))].size_px, before.width * 0.55)
 	redo(&s)
 	testing.expect_value(t, s.runs[int(u32(badge.run))].color, badge_number_color(after.color))
-	testing.expect_value(
-		t,
-		s.runs[int(u32(badge.run))].size_px,
-		badge_radius(&s, after.width) * 1.2,
-	)
+	testing.expect_value(t, s.runs[int(u32(badge.run))].size_px, after.width * 0.55)
 }

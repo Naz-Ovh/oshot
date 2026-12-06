@@ -3,11 +3,18 @@ package editor
 import "../settings"
 
 // Applies the settings color, width and starting tool to the editor state.
+// The settings width seeds only the stroke tools (Rectangle, Ellipse, Line, Arrow, Pen).
 apply_settings :: proc(state: ^State, cfg: settings.Settings) {
 	if color, ok := parse_hex_color(cfg.color); ok {
 		state.style.color = color
 	}
-	state.style.width = f32(cfg.width) * state.ui_scale
+	width := clamp(f32(cfg.width), SIZE_MIN[.Rect], SIZE_MAX[.Rect])
+	state.sizes[.Rect] = width
+	state.sizes[.Ellipse] = width
+	state.sizes[.Line] = width
+	state.sizes[.Arrow] = width
+	state.sizes[.Pen] = width
+	state.style.width = width * state.ui_scale
 	state.tool = tool_from_name(cfg.tool)
 }
 

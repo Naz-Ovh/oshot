@@ -15,10 +15,18 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	s.selected = NO_SHAPE
 	s.style = Style {
 		color = PALETTE[0],
-		width = WIDTHS[DEFAULT_WIDTH_INDEX] * s.ui_scale,
+		width = SIZE_DEFAULT[.Rect] * s.ui_scale,
 	}
 	s.undo_stack = make([dynamic]Edit, 0, 128, allocator) or_return
 	s.redo_stack = make([dynamic]Edit, 0, 128, allocator) or_return
+	for kind in Size_Kind {
+		s.sizes[kind] = SIZE_DEFAULT[kind]
+	}
+	s.hud.label_run = NO_RUN
+	s.hud.value_run = NO_RUN
+	s.hud.limit_run = NO_RUN
+	s.hud.preview_run = NO_RUN
+	s.coalesce.id = NO_SHAPE
 	return nil
 }
 

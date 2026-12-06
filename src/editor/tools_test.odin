@@ -69,11 +69,12 @@ test_color_key_changes_style :: proc(t: ^testing.T) {
 @(test)
 test_width_keys :: proc(t: ^testing.T) {
 	s := test_state(200, 200)
-	start := s.style.width
+	s.tool = .Rectangle
+	start := s.sizes[.Rect]
 	update(&s, []Event{Key_Press{key = .Char, char = ']'}})
-	testing.expect(t, s.style.width > start)
+	testing.expect(t, s.sizes[.Rect] > start)
 	update(&s, []Event{Key_Press{key = .Char, char = '['}})
-	testing.expect_value(t, s.style.width, start)
+	testing.expect_value(t, s.sizes[.Rect], start)
 }
 
 @(test)

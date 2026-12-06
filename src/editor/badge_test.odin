@@ -40,9 +40,11 @@ test_badge_numbers_increment :: proc(t: ^testing.T) {
 
 @(test)
 test_badge_number_color :: proc(t: ^testing.T) {
-	testing.expect_value(t, badge_number_color(PALETTE[0]), u32(0xFFFF_FFFF))
-	testing.expect_value(t, badge_number_color(PALETTE[2]), u32(0xFF00_0000))
-	testing.expect_value(t, badge_number_color(PALETTE[7]), u32(0xFF00_0000))
+	// Light fills get a black number; dark fills get white.
+	testing.expect_value(t, badge_number_color(0xFFFF_FFFF), u32(0xFF00_0000))
+	testing.expect_value(t, badge_number_color(0xFFFD_D835), u32(0xFF00_0000))
+	testing.expect_value(t, badge_number_color(0xFFE5_3935), u32(0xFFFF_FFFF))
+	testing.expect_value(t, badge_number_color(0xFF00_0000), u32(0xFFFF_FFFF))
 }
 
 @(test)

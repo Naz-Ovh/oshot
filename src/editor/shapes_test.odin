@@ -74,9 +74,11 @@ test_arrow_head_and_marker_hit :: proc(t: ^testing.T) {
 	)
 	testing.expect(t, shape_hit(&s, Shape_Id(0), {112, 92}))
 	append(&s.points, Point{20, 140}, Point{140, 140})
+	s.style.width = 32
 	append(
 		&s.shapes,
 		Shape{kind = Marker_Shape{first = 0, count = 2}, style = s.style, alive = true},
 	)
+	// A marker 32 px wide hits within 16 px of its line, so y = 154 is inside.
 	testing.expect(t, shape_hit(&s, Shape_Id(1), {80, 154}))
 }
