@@ -64,15 +64,20 @@ timers_apply :: proc(t: ^Ui_Timers, changes: [editor.Ui_Timer]editor.Timer_Chang
 		}
 		switch change.action {
 		case .Arm:
-			spec := linux.ITimer_Spec {
-				value = {time_sec = 0, time_nsec = uint(change.ms) * 1_000_000},
-			}
+			spec := timer_spec_ms(change.ms)
 			_ = linux.timerfd_settime(fd, {}, &spec, nil)
 		case .Cancel:
 			spec: linux.ITimer_Spec
 			_ = linux.timerfd_settime(fd, {}, &spec, nil)
 		case .Keep:
 		}
+	}
+}
+
+// Builds a one-shot timer spec for ms milliseconds; the kernel rejects time_nsec of a second or more.
+timer_spec_ms :: proc "contextless" (ms: u32) -> linux.ITimer_Spec {
+	return linux.ITimer_Spec {
+		value = {time_sec = uint(ms / 1000), time_nsec = uint(ms % 1000) * 1_000_000},
 	}
 }
 

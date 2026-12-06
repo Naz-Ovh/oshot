@@ -178,7 +178,12 @@ draw_polyline_clipped :: proc(
 		return
 	}
 	mask_area := raster.rect_intersect(
-		raster.Rect{origin[0] + local_clip.x, origin[1] + local_clip.y, local_clip.w, local_clip.h},
+		raster.Rect {
+			origin[0] + local_clip.x,
+			origin[1] + local_clip.y,
+			local_clip.w,
+			local_clip.h,
+		},
 		raster.Rect{0, 0, s.mask.width, s.mask.height},
 	)
 	if raster.rect_empty(mask_area) {

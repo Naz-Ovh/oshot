@@ -63,7 +63,10 @@ restyle_picked :: proc(s: ^State, color: u32) -> raster.Rect {
 		if old.color == color {
 			continue
 		}
-		after := Style{color = color, width = old.width}
+		after := Style {
+			color = color,
+			width = old.width,
+		}
 		before := shape_bounds(s, id)
 		shape.style = after
 		push_edit_direct(s, Edit_Style{id = id, before = old, after = after})
@@ -142,6 +145,8 @@ set_tool :: proc(s: ^State, tool: Tool) -> raster.Rect {
 	}
 	s.symbol_index = -1
 	s.tool = tool
+	// The readout belongs to the previous tool's size.
+	dirty = raster.rect_union(dirty, hud_hide(s))
 	if len(s.picked) > 0 {
 		dirty = raster.rect_union(dirty, transform_dirty_rect(s))
 	}

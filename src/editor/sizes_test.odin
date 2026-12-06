@@ -81,6 +81,19 @@ test_hud_arms_then_hides :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_hud_hides_on_tool_switch :: proc(t: ^testing.T) {
+	s := test_state(200, 200)
+	s.tool = .Pen
+	update(&s, []Event{Pointer_Scroll{pos = {50, 50}, steps = 1}})
+	testing.expect(t, s.hud.visible)
+	shown := size_hud_rect(&s)
+	result := update(&s, []Event{Key_Press{key = .Char, char = 'm'}})
+	testing.expect_value(t, s.tool, Tool.Marker)
+	testing.expect(t, !s.hud.visible)
+	testing.expect(t, !raster.rect_empty(raster.rect_intersect(result.dirty, shown)))
+}
+
+@(test)
 test_hud_placement_top_right_and_inside :: proc(t: ^testing.T) {
 	s := test_state(1200, 800)
 	// Room above: the HUD sits above and right-aligned to the selection.
@@ -197,10 +210,7 @@ test_live_marker_width_and_bounds_match_committed :: proc(t: ^testing.T) {
 	s.sizes[.Marker] = 22
 	update(
 		&s,
-		[]Event {
-			Pointer_Button{pos = {40, 40}, pressed = true},
-			Pointer_Move{pos = {120, 80}},
-		},
+		[]Event{Pointer_Button{pos = {40, 40}, pressed = true}, Pointer_Move{pos = {120, 80}}},
 	)
 	live := live_shape(&s)
 	testing.expect_value(t, live.style.width, 22 * s.ui_scale)
@@ -221,10 +231,7 @@ test_switching_pen_to_marker_uses_marker_size_immediately :: proc(t: ^testing.T)
 	testing.expect_value(t, s.tool, Tool.Marker)
 	update(
 		&s,
-		[]Event {
-			Pointer_Button{pos = {40, 40}, pressed = true},
-			Pointer_Move{pos = {100, 60}},
-		},
+		[]Event{Pointer_Button{pos = {40, 40}, pressed = true}, Pointer_Move{pos = {100, 60}}},
 	)
 	testing.expect_value(t, live_shape(&s).style.width, SIZE_DEFAULT[.Marker] * s.ui_scale)
 }
@@ -236,10 +243,7 @@ test_wheel_during_marker_drag_updates_live_and_committed_width :: proc(t: ^testi
 	s.tool = .Marker
 	update(
 		&s,
-		[]Event {
-			Pointer_Button{pos = {40, 40}, pressed = true},
-			Pointer_Move{pos = {100, 60}},
-		},
+		[]Event{Pointer_Button{pos = {40, 40}, pressed = true}, Pointer_Move{pos = {100, 60}}},
 	)
 	before := live_shape(&s).style.width
 	res := update(&s, []Event{Pointer_Scroll{pos = {100, 60}, steps = 1}})
