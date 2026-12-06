@@ -8,7 +8,7 @@ and presents the pixels `editor.render` draws. The core never calls the backend.
 
 ```odin
 init(&state, image, screens, ui_scale, allocator, bitmap_allocator)
-update(&state, events) -> Update_Result{dirty, finish, cursor, text_requests}
+update(&state, events) -> Update_Result{dirty, finish, cursor, timers, text_requests}
 render(&state, target, origin, area)
 ```
 
@@ -16,11 +16,25 @@ render(&state, target, origin, area)
   derives the border, handle and hit radius from `ui_scale`.
 - `update` applies one batch of events. It returns the damaged `dirty` rect in
   capture pixels (empty when nothing changed), a `finish` action (Copy, Save or
-  Cancel) that ends the session, and the `cursor` to show.
+  Cancel) that ends the session, the `cursor` to show, timer changes, and the
+  text rasterization requests described below.
+- Events are pointer moves, pointer buttons and wheel scrolls, key presses,
+  text answers and UI timer expiries. `Pointer_Button` carries a
+  `Mouse_Button` (Left, Right or Middle); its zero value is Left, so existing
+  left-button events keep working. `Pointer_Scroll` carries whole wheel
+  notches, positive meaning up.
+- `Update_Result.timers` holds one `Timer_Change` per `Ui_Timer` (Hud and
+  Tooltip): `Arm` with a millisecond timeout to set a one-shot timer, or
+  `Cancel` to disarm it. The core is clock-free; the backend owns one timerfd
+  per timer, applies the changes after each update, and sends `Timer_Fired`
+  when a timer expires.
 - `render` draws the editor view of `area` (capture pixels) into `target`, whose
   top-left sits at `origin` in capture pixels. It copies the capture first, dims
   everything outside the selection with up to four rectangle fills, strokes the
-  selection border outside the selection, and draws the eight handles.
+  selection border outside the selection, draws the eight handles, and then
+  draws every overlay (transform box, toolbar, tooltip, symbols panel, size
+  readout, pointer ring, color wheel, layers panel) into the target after the
+  layer composite. Overlays never enter the layer and are never exported.
 
 ## Coordinate spaces
 
@@ -56,9 +70,9 @@ shapes live for the whole session.
 ## Why the core never calls the backend
 
 The core is shared by every OS backend. It reports what it wants through
-`Update_Result` (dirty area, cursor, finish) and the backend acts on it. This
-keeps the core pure and testable without a compositor, and lets a new OS be
-added by writing one backend.
+`Update_Result` (dirty area, cursor, finish, timers, text requests) and the
+backend acts on it. This keeps the core pure and testable without a compositor,
+and lets a new OS be added by writing one backend.
 
 ## Shapes, the layer and the mask
 
@@ -66,10 +80,22 @@ Annotations are `Shape` values in one append-only `State.shapes` list; a shape's
 index is its stable `Shape_Id`, so deleting sets `alive = false` instead of
 shrinking the list, and undo can bring it back. Pen and marker points live in one
 flat `State.points` list that each shape refers to by `first` and `count`.
+Resizing a pen or marker appends a new transformed point range and points the
+shape at it; the old range stays, so undo works.
 
-Every alive shape is also drawn into `State.layer`, a premultiplied 0xAARRGGBB
-image the size of the capture. `render` composites the layer over the capture
-before drawing the UI. When a shape is finished it is drawn straight into the
+Draw order is explicit. `State.order` holds every shape id from bottom to top,
+and new shapes are appended to it. `rebuild_layer`, export and hit-testing all
+walk `order` (hit-testing in reverse). Deleted shapes stay in `order` with
+`alive = false`. Each shape also carries `hidden`, a per-kind counter `seq`
+used for layer names, and its `Style`.
+
+`State.picked` is the set of picked shape ids, with no duplicates. Finishing a
+shape picks it. Hiding or deleting a shape removes it from the set. Hidden
+shapes are not drawn into the layer, not hit-tested and not exported.
+
+Every alive, visible shape is also drawn into `State.layer`, a premultiplied
+0xAARRGGBB image the size of the capture. `render` composites the layer over the
+capture before drawing the UI. When a shape is finished it is drawn straight into the
 layer; when shapes move, restyle, delete, undo or redo, `rebuild_layer` clears
 and redraws only the union of the old and new bounds.
 
@@ -81,22 +107,49 @@ then blends the accumulated coverage with the shape's premultiplied color and
 clears the mask. The mask and layer are allocated once for the session, so
 drawing allocates nothing.
 
+## Sizes
+
+Each tool kind has its own logical size in `State.sizes`, indexed by
+`Size_Kind`. A shape stores its size in capture pixels in `Style.width`, with
+the meaning of its kind: outline or stroke width for the stroke kinds,
+highlight width for Marker, font size for Text, diameter for Badge, glyph size
+for Symbol, blur radius for Blur and block size for Pixelate.
+
+Wheel and `[`/`]` steps move along `SIZE_LADDER` inside the kind's slice of the
+ladder. Consecutive size steps on shapes merge into one undo step: the top
+`Edit_Style` (or the top group's members) has its `after` style updated instead
+of pushing a new edit. The merge ends when the size readout hides or another
+edit is pushed.
+
 ## History
 
 `State.undo_stack` and `State.redo_stack` hold compact `Edit` records: add,
-delete, move, restyle and text. A new edit clears the redo stack. A move is
-recorded once when the drag is released, not on each motion event. Undo and redo
-apply the record and rebuild the layer over the affected bounds, returning them
-as damage.
+delete, move, restyle, text, reorder, visibility and geometry. A new edit
+clears the redo stack. A move is recorded once when the drag is released, not
+on each motion event. Undo and redo apply the record and rebuild the layer over
+the affected bounds, returning them as damage.
+
+Multi-shape moves, deletes, restyles, restacks and resizes are recorded as
+groups. An `Edit_Group` marker is pushed after its member edits. Undo applies
+the members in reverse order and moves the whole group to the redo stack; redo
+applies the members in their original order. Both return the union of the
+members' dirty rects.
+
+`Edit_Reorder` records a shape's old and new positions in `order`.
+`Edit_Visibility` records a shape's `hidden` flag. `Edit_Geometry` records a
+shape's kind value, offset and width before and after a transform, which is
+what makes pen and marker resizes undoable through their point ranges.
 
 ## Text runs
 
 The core never opens a font library. A text shape, badge, symbol, the typing
-caret's prefix and the size label each refer to a `Text_Run` by `Text_Run_Id`
-(index into `State.runs`). A run stores its text as a range in the append-only
+caret's prefix, the size label, the toolbar tooltip, the size readout, the
+color wheel label and the layers panel rows each refer to a `Text_Run` by
+`Text_Run_Id` (index into `State.runs`). A run stores its text as a range in the append-only
 `State.text_bytes`, plus its size, color and a `version`. Editing a run appends
 the new bytes and bumps the version; bytes are never deleted, so every undo
-state has valid text until the session ends.
+state has valid text until the session ends. Panel row runs are cached per
+shape and re-requested only when their text, size or color changes.
 
 `update` leaves at most 32 needs-rasterizing runs in `state.request_scratch` and
 returns them as `Update_Result.text_requests`. Each request carries the run, its
@@ -117,7 +170,9 @@ Blur and pixelate shapes hold a `cache` bitmap and a `cache_valid` flag. The
 cache is computed once from the capture (`State.image`), not from the layer, when
 the region is finished or moved and when its strength (width) changes, so shapes
 under the effect never bleed into it. `draw_shape` copies the cache into the
-layer as opaque pixels in shape order. A move, delete, undo, redo or restyle
-recomputes the cache with `effect_recompute` before rebuilding the layer. The
+layer as opaque pixels in order. A move, delete, undo, redo or restyle
+recomputes the cache with `effect_recompute` before rebuilding the layer. While
+an effect shape is being transformed, its cache is invalid and only its dashed
+outline is drawn; the cache is recomputed on release. The
 caches use `bitmap_allocator`; the shared blur scratch buffer grows only when a
 larger region is seen and is freed in `destroy`.
