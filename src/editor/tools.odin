@@ -44,6 +44,11 @@ apply_color :: proc(s: ^State, color: u32) -> raster.Rect {
 	return apply_style(s, Style{color = color, width = s.style.width})
 }
 
+// set_color applies a picked color as one undo step: the text being typed, or the selection.
+set_color :: proc(s: ^State, color: u32) -> raster.Rect {
+	return apply_color(s, color)
+}
+
 // Applies a full style as current, and to the selected shape if any (recorded in history).
 @(private)
 apply_style :: proc(s: ^State, style: Style) -> raster.Rect {

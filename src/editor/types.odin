@@ -234,9 +234,17 @@ Tooltip :: struct {
 	key_run:   Text_Run_Id,
 }
 
-// Color_Wheel tracks the right-click color wheel; T5 fills in its geometry.
+// Color_Wheel tracks the right-click color wheel and its open drag.
 Color_Wheel :: struct {
-	open: bool,
+	open:       bool,
+	center:     Point, // wheel center in capture pixels
+	start:      Point, // where the right press began
+	moved:      bool, // the pointer left the drag threshold while held
+	hover:      Wheel_Hit, // block under the pointer
+	hover_ok:   bool,
+	right_down: bool, // the right button is held (drag-pick mode)
+	label_run:  Text_Run_Id, // the "Name · #HEX" pill run
+	built:      bool,
 }
 
 // Shape_Known is the in-progress drawing: a kind plus the points captured so far.

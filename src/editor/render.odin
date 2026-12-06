@@ -72,6 +72,9 @@ render :: proc(s: ^State, buffer: raster.Pixels, buffer_origin: [2]i32, area: ra
 	if !raster.rect_empty(raster.rect_intersect(overlay_margin(pointer_ring_rect(s)), source)) {
 		draw_pointer_ring(s, target, origin)
 	}
+	if !raster.rect_empty(raster.rect_intersect(overlay_margin(wheel_dirty_rect(s)), source)) {
+		draw_color_wheel(s, target, origin)
+	}
 }
 
 // overlay_margin grows an overlay rect by its anti-aliasing fringe so a damage tile touching only

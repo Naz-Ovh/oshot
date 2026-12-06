@@ -137,7 +137,7 @@ press_button :: proc(s: ^State, button: Button) -> (dirty: raster.Rect, finish: 
 	case .Style:
 		chip := toolbar_button_rect(s, .Style)
 		center := Point{f32(chip.x) + f32(chip.w) / 2, f32(chip.y) + f32(chip.h) / 2}
-		return raster.rect_union(invalidate, wheel_open(s, center)), .None
+		return raster.rect_union(invalidate, wheel_open_state(s, center)), .None
 	case .Undo:
 		return raster.rect_union(invalidate, undo(s)), .None
 	case .Redo:
@@ -234,10 +234,4 @@ toggle_panel :: proc(s: ^State) -> raster.Rect {
 	s.panel_open = !s.panel_open
 	s.hover = .None
 	return raster.rect_union(grow_ui(s, before), grow_ui(s, toolbar_rect(s)))
-}
-
-// wheel_open opens the color wheel centered on p; T5 draws it.
-wheel_open :: proc(s: ^State, p: Point) -> raster.Rect {
-	s.wheel.open = true
-	return {}
 }

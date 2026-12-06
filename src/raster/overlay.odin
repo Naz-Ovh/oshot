@@ -258,6 +258,117 @@ round_box_sdf :: proc "contextless" (px, py, half_w, half_h, radius: f32) -> f32
 	return outside - radius
 }
 
+// Sector_Sample returns the color for a gradient fraction t, 0..1.
+Sector_Gradient :: #type proc "contextless" (t: f32) -> u32
+
+// Returns the signed distance to the annular sector centered at the origin, radii r0..r1, swept
+// clockwise from a0 to a1 in radians (screen space, y down).
+sector_sdf :: proc "contextless" (px, py, r0, r1, a0, a1: f32) -> f32 {
+	dist := math.sqrt(px * px + py * py)
+	radial := max(r0 - dist, dist - r1)
+	sweep := a1 - a0
+	tau := 2 * f32(math.PI)
+	rel := wrap_angle(math.atan2(py, px) - a0)
+	angular: f32
+	if rel <= sweep {
+		angular = -min(rel, sweep - rel) * dist
+	} else {
+		angular = min(rel - sweep, tau - rel) * dist
+	}
+	return max(radial, angular)
+}
+
+// Fills an annular sector (absolute) into dst with a solid color.
+fill_sector :: proc(dst: Pixels, origin: [2]i32, center: [2]f32, r0, r1, a0, a1: f32, color: u32) {
+	if r1 <= 0 || r1 <= r0 {
+		return
+	}
+	pre := premultiply(color)
+	ax0 := i32(math.floor(center[0] - r1)) - 1
+	ay0 := i32(math.floor(center[1] - r1)) - 1
+	ax1 := i32(math.ceil(center[0] + r1)) + 1
+	ay1 := i32(math.ceil(center[1] + r1)) + 1
+	lx0, ly0, lx1, ly1 := overlay_window(dst, origin, ax0, ay0, ax1, ay1)
+	for ly in ly0 ..< ly1 {
+		py := f32(ly + origin[1]) + 0.5 - center[1]
+		for lx in lx0 ..< lx1 {
+			px := f32(lx + origin[0]) + 0.5 - center[0]
+			blend_px(dst, lx, ly, pre, edge_coverage(sector_sdf(px, py, r0, r1, a0, a1)))
+		}
+	}
+}
+
+// Fills an annular sector (absolute) with a horizontal gradient across its bounding box.
+fill_sector_gradient :: proc(
+	dst: Pixels,
+	origin: [2]i32,
+	center: [2]f32,
+	r0, r1, a0, a1: f32,
+	gradient: Sector_Gradient,
+) {
+	if r1 <= 0 || r1 <= r0 {
+		return
+	}
+	bx0 := f32(1e9)
+	bx1 := f32(-1e9)
+	for i in 0 ..= 24 {
+		a := a0 + (a1 - a0) * f32(i) / 24
+		x := center[0] + math.cos(a) * r1
+		bx0 = min(bx0, x)
+		bx1 = max(bx1, x)
+	}
+	if bx1 <= bx0 {
+		bx1 = bx0 + 1
+	}
+	ax0 := i32(math.floor(center[0] - r1)) - 1
+	ay0 := i32(math.floor(center[1] - r1)) - 1
+	ax1 := i32(math.ceil(center[0] + r1)) + 1
+	ay1 := i32(math.ceil(center[1] + r1)) + 1
+	lx0, ly0, lx1, ly1 := overlay_window(dst, origin, ax0, ay0, ax1, ay1)
+	for ly in ly0 ..< ly1 {
+		py := f32(ly + origin[1]) + 0.5 - center[1]
+		for lx in lx0 ..< lx1 {
+			ax := f32(lx + origin[0]) + 0.5
+			px := ax - center[0]
+			cov := edge_coverage(sector_sdf(px, py, r0, r1, a0, a1))
+			if cov == 0 {
+				continue
+			}
+			t := clamp((ax - bx0) / (bx1 - bx0), 0, 1)
+			blend_px(dst, lx, ly, premultiply(gradient(t)), cov)
+		}
+	}
+}
+
+// Strokes the boundary of an annular sector (absolute) with a thin outline.
+stroke_sector :: proc(
+	dst: Pixels,
+	origin: [2]i32,
+	center: [2]f32,
+	r0, r1, a0, a1, thickness: f32,
+	color: u32,
+) {
+	if r1 <= 0 || r1 <= r0 {
+		return
+	}
+	pre := premultiply(color)
+	half := thickness / 2
+	ax0 := i32(math.floor(center[0] - r1)) - 2
+	ay0 := i32(math.floor(center[1] - r1)) - 2
+	ax1 := i32(math.ceil(center[0] + r1)) + 2
+	ay1 := i32(math.ceil(center[1] + r1)) + 2
+	lx0, ly0, lx1, ly1 := overlay_window(dst, origin, ax0, ay0, ax1, ay1)
+	for ly in ly0 ..< ly1 {
+		py := f32(ly + origin[1]) + 0.5 - center[1]
+		for lx in lx0 ..< lx1 {
+			px := f32(lx + origin[0]) + 0.5 - center[0]
+			d := sector_sdf(px, py, r0, r1, a0, a1)
+			blend_px(dst, lx, ly, pre, edge_coverage(abs(d) - half))
+		}
+	}
+}
+
+
 // Returns the signed distance to the nearest rectangle edge (negative inside).
 @(private)
 rect_edge_distance :: proc "contextless" (px, py, x0, y0, x1, y1: f32) -> f32 {

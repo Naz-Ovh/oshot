@@ -30,6 +30,7 @@ shapes_init :: proc(s: ^State, allocator: runtime.Allocator) -> runtime.Allocato
 	s.tooltip.label_run = NO_RUN
 	s.tooltip.key_run = NO_RUN
 	s.hover = .None
+	s.wheel.label_run = NO_RUN
 	return nil
 }
 

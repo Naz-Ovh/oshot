@@ -15,6 +15,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	old_hud := size_hud_rect(s)
 	old_ring := pointer_ring_rect(s)
 	old_tooltip := tooltip_rect(s)
+	old_wheel := wheel_dirty_rect(s)
 	s.hud.changed = false
 	finished := false
 	for ev in events {
@@ -118,13 +119,23 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	tooltip_change, tooltip_dirty := tooltip_timer_request(s)
 	result.timers[.Tooltip] = tooltip_change
 	result.dirty = raster.rect_union(result.dirty, tooltip_dirty)
+	// Dirty a color wheel that moved, appeared or disappeared.
+	if old_wheel != wheel_dirty_rect(s) {
+		result.dirty = raster.rect_union(
+			result.dirty,
+			raster.rect_union(old_wheel, wheel_dirty_rect(s)),
+		)
+	}
 	result.text_requests = collect_requests(s)
 	return
 }
 
-// pointer_scroll resizes the active size by the wheel's steps.
+// pointer_scroll resizes the active size by the wheel's steps, ignored while the wheel is open.
 @(private)
 pointer_scroll :: proc(s: ^State, e: Pointer_Scroll) -> raster.Rect {
+	if s.wheel.open {
+		return {}
+	}
 	s.pointer = e.pos
 	return step_size(s, e.steps)
 }
@@ -176,6 +187,9 @@ compute_cursor :: proc(s: ^State) -> Cursor {
 
 // Handles a pointer move; returns the dirty rect.
 pointer_move :: proc(s: ^State, e: Pointer_Move) -> raster.Rect {
+	if s.wheel.open {
+		return wheel_pointer_move(s, e.pos)
+	}
 	s.pointer = e.pos
 	dirty := hover_update(s, e.pos)
 	if s.shape_dragging {
@@ -216,13 +230,51 @@ hover_update :: proc(s: ^State, p: Point) -> raster.Rect {
 	return dirty
 }
 
-// Handles a left-button press or release; returns the dirty rect and any finish.
+// Handles a pointer button press or release; returns the dirty rect and any finish.
 pointer_button :: proc(s: ^State, e: Pointer_Button) -> (dirty: raster.Rect, finish: Finish) {
 	s.pointer = e.pos
+	if s.wheel.open {
+		return wheel_button(s, e), .None
+	}
+	if e.button == .Right {
+		// With the wheel closed, a right press opens it; the matching release is handled above.
+		if e.pressed {
+			return wheel_open_state(s, e.pos), .None
+		}
+		return {}, .None
+	}
+	if e.button != .Left {
+		return {}, .None
+	}
 	if e.pressed {
 		return press(s, e.pos)
 	}
 	return release(s)
+}
+
+// wheel_button handles a left or right button while the wheel is open.
+@(private)
+wheel_button :: proc(s: ^State, e: Pointer_Button) -> raster.Rect {
+	switch e.button {
+	case .Right:
+		s.wheel.right_down = false
+		s.wheel.hover_ok = false
+		// Releasing a drag over a block picks it; a press-and-release without moving leaves it open.
+		if s.wheel.moved {
+			dirty := wheel_pick(s, e.pos)
+			return raster.rect_union(dirty, wheel_close(s))
+		}
+		return {}
+	case .Left:
+		if e.pressed {
+			dirty := wheel_pick(s, e.pos)
+			return raster.rect_union(dirty, wheel_close(s))
+		}
+		return {}
+	case .Middle:
+		return {}
+	}
+	return {}
 }
 
 // Handles a press: symbols panel, toolbar, shape tools, select tool, or selection.
@@ -445,6 +497,9 @@ key_press :: proc(s: ^State, e: Key_Press) -> (dirty: raster.Rect, finish: Finis
 	}
 	switch e.key {
 	case .Escape:
+		if s.wheel.open {
+			return wheel_close(s), .None
+		}
 		if s.symbol_picker.open {
 			return toggle_symbols(s), .None
 		}
