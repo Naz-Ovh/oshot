@@ -43,6 +43,10 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 				rebuild_layer(s, d)
 			}
 			result.dirty = raster.rect_union(result.dirty, d)
+		case Pointer_Scroll:
+		// Later targets resize the active tool here.
+		case Timer_Fired:
+		// Later targets hide the HUD and tooltip here.
 		}
 	}
 	result.cursor = compute_cursor(s)

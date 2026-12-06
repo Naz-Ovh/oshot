@@ -211,8 +211,26 @@ WL_POINTER_EVENT_LEAVE :: 1
 WL_POINTER_EVENT_MOTION :: 2
 // wl_pointer event opcode.
 WL_POINTER_EVENT_BUTTON :: 3
+// wl_pointer event opcode.
+WL_POINTER_EVENT_AXIS :: 4
+// wl_pointer event opcode.
+WL_POINTER_EVENT_FRAME :: 5
+// wl_pointer event opcode.
+WL_POINTER_EVENT_AXIS_SOURCE :: 6
+// wl_pointer event opcode.
+WL_POINTER_EVENT_AXIS_STOP :: 7
+// wl_pointer event opcode.
+WL_POINTER_EVENT_AXIS_DISCRETE :: 8
+// wl_pointer event opcode.
+WL_POINTER_EVENT_AXIS_VALUE120 :: 9
+// wl_pointer axis value for the vertical axis.
+AXIS_VERTICAL_SCROLL :: 0
 // Linux left mouse button evdev code.
 BTN_LEFT :: 0x110
+// Linux right mouse button evdev code.
+BTN_RIGHT :: 0x111
+// Linux middle mouse button evdev code.
+BTN_MIDDLE :: 0x112
 
 // Cursor shape protocol values.
 CURSOR_SHAPE_DEFAULT :: 1

@@ -217,7 +217,7 @@ bind_global :: proc(d: ^Display, g: wayland.Global) -> Error {
 		}
 	case WL_SEAT_INTERFACE:
 		if d.seat == 0 {
-			version := min(7, g.version)
+			version := min(8, g.version)
 			d.seat = wayland.bind(&d.conn, d.registry, g.name, g.interface, version) or_return
 			d.seat_version = version
 		}
@@ -337,4 +337,14 @@ read_uint :: proc(ev: ^wayland.Event) -> (u32, Error) {
 		return 0, wayland.Error(err)
 	}
 	return value, nil
+}
+
+// Reads a signed 24.8 fixed-point wire argument as a float.
+@(private, require_results)
+read_fixed :: proc(ev: ^wayland.Event) -> (f32, Error) {
+	raw, err := read_int(ev)
+	if err != nil {
+		return 0, err
+	}
+	return f32(raw) / 256.0, nil
 }

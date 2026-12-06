@@ -15,10 +15,48 @@ Pointer_Move :: struct {
 	pos: Point,
 }
 
-// Pointer_Button reports a left-button press or release.
+// Mouse_Button names a pointer button.
+Mouse_Button :: enum u8 {
+	Left,
+	Right,
+	Middle,
+}
+
+// Pointer_Button reports a button press or release; the zero value is the left button.
 Pointer_Button :: struct {
 	pos:     Point,
-	pressed: bool, // left button only
+	pressed: bool,
+	button:  Mouse_Button,
+}
+
+// Pointer_Scroll reports whole wheel notches; positive steps mean up (bigger).
+Pointer_Scroll :: struct {
+	pos:   Point,
+	steps: i32,
+}
+
+// Ui_Timer names a UI timeout the core asks the backend to run.
+Ui_Timer :: enum u8 {
+	Hud,
+	Tooltip,
+}
+
+// Timer_Fired reports that a UI timer elapsed.
+Timer_Fired :: struct {
+	timer: Ui_Timer,
+}
+
+// Timer_Action tells the backend what to do with a timer.
+Timer_Action :: enum u8 {
+	Keep,
+	Arm,
+	Cancel,
+}
+
+// Timer_Change is one timer request from an update.
+Timer_Change :: struct {
+	action: Timer_Action,
+	ms:     u32,
 }
 
 // Key names the logical keys the editor acts on.
@@ -49,8 +87,10 @@ Key_Press :: struct {
 Event :: union {
 	Pointer_Move,
 	Pointer_Button,
+	Pointer_Scroll,
 	Key_Press,
 	Text_Ready,
+	Timer_Fired,
 }
 
 // Finish names the action that ends the session.
@@ -78,6 +118,7 @@ Update_Result :: struct {
 	finish:        Finish,
 	cursor:        Cursor,
 	text_requests: []Text_Request, // valid until the next update call
+	timers:        [Ui_Timer]Timer_Change,
 }
 
 // Handle names the part of the selection under the pointer.

@@ -217,16 +217,70 @@ pointer_event :: proc(
 		_ = read_uint(ev) or_return
 		button := read_uint(ev) or_return
 		pstate := read_uint(ev) or_return
-		if button != BTN_LEFT {
+		button_kind, mapped := mouse_button(button)
+		if !mapped {
 			return false, nil
 		}
 		inp.last_serial = serial
 		pressed := pstate == INPUT_STATE_PRESSED
-		push_event(events, count, editor.Pointer_Button{pos = inp.pointer_pos, pressed = pressed})
+		push_event(
+			events,
+			count,
+			editor.Pointer_Button{pos = inp.pointer_pos, pressed = pressed, button = button_kind},
+		)
+		return false, nil
+	case WL_POINTER_EVENT_AXIS:
+		_ = read_uint(ev) or_return
+		axis := read_uint(ev) or_return
+		value := read_fixed(ev) or_return
+		if axis == AXIS_VERTICAL_SCROLL {
+			scroll_add_continuous(&inp.scroll, value)
+		}
+		return false, nil
+	case WL_POINTER_EVENT_AXIS_SOURCE:
+		_ = read_uint(ev) or_return
+		return false, nil
+	case WL_POINTER_EVENT_AXIS_STOP:
+		_ = read_uint(ev) or_return
+		_ = read_uint(ev) or_return
+		return false, nil
+	case WL_POINTER_EVENT_AXIS_DISCRETE:
+		axis := read_uint(ev) or_return
+		discrete := read_int(ev) or_return
+		if axis == AXIS_VERTICAL_SCROLL {
+			scroll_add_discrete(&inp.scroll, discrete)
+		}
+		return false, nil
+	case WL_POINTER_EVENT_AXIS_VALUE120:
+		axis := read_uint(ev) or_return
+		value120 := read_int(ev) or_return
+		if axis == AXIS_VERTICAL_SCROLL {
+			scroll_add_value120(&inp.scroll, value120)
+		}
+		return false, nil
+	case WL_POINTER_EVENT_FRAME:
+		steps := scroll_frame_steps(&inp.scroll)
+		if steps != 0 {
+			push_event(events, count, editor.Pointer_Scroll{pos = inp.pointer_pos, steps = steps})
+		}
 		return false, nil
 	case:
 		return false, nil
 	}
+}
+
+// Maps an evdev button code to a core mouse button; other buttons are dropped.
+@(private)
+mouse_button :: proc(button: u32) -> (kind: editor.Mouse_Button, ok: bool) {
+	switch button {
+	case BTN_LEFT:
+		return .Left, true
+	case BTN_RIGHT:
+		return .Right, true
+	case BTN_MIDDLE:
+		return .Middle, true
+	}
+	return .Left, false
 }
 
 // Converts an enter/motion into an editor Pointer_Move using the tracked screen.

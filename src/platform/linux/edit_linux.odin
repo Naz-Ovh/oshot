@@ -15,6 +15,10 @@ TAG_DISPLAY :: 0
 TAG_SIGNAL :: 1
 // Epoll tag for the key-repeat timer.
 TAG_REPEAT :: 2
+// Epoll tag for the size HUD timer.
+TAG_HUD :: 3
+// Epoll tag for the tooltip timer.
+TAG_TOOLTIP :: 4
 
 // Runs the editor on a capture read from stdin; returns the process exit code.
 @(require_results)
@@ -134,6 +138,16 @@ edit :: proc() -> int {
 		return 4
 	}
 
+	timers: Ui_Timers
+	if timers_err := timers_init(&timers, epfd); timers_err != nil {
+		fmt.eprintf("oshot: edit: timer: %v\n", timers_err)
+		return 4
+	}
+	timers_active := true
+	defer if timers_active {
+		timers_destroy(&timers)
+	}
+
 	clipboard: Clipboard
 	clipboard_attach(&clipboard, epfd)
 
@@ -174,6 +188,10 @@ edit :: proc() -> int {
 				input_read_repeat(&inp, &events, &count)
 				continue
 			}
+			if timer, is_timer := timer_from_tag(tag); is_timer {
+				timers_take_fired(&timers, timer, &events, &count)
+				continue
+			}
 			if clipboard_outgoing(&clipboard, tag) {
 				continue
 			}
@@ -210,6 +228,7 @@ edit :: proc() -> int {
 
 		if count > 0 {
 			result := editor.update(&state, events[:count])
+			timers_apply(&timers, result.timers)
 			if !raster.rect_empty(result.dirty) {
 				queue_damage(screens, result.dirty)
 			}
@@ -256,6 +275,8 @@ edit :: proc() -> int {
 			screens_active = false
 			input_set_repeat(&inp, false)
 			_ = linux.epoll_ctl(epfd, .DEL, inp.repeat_timer, nil)
+			timers_destroy(&timers)
+			timers_active = false
 			text_engine_unload(&te)
 			editor.destroy_heap(&state)
 			state_active = false

@@ -16,6 +16,7 @@ Input :: struct {
 	last_serial:     u32,
 	enter_serial:    u32,
 	pointer_pos:     editor.Point,
+	scroll:          Scroll_Accum,
 	repeat_timer:    linux.Fd,
 	repeat_open:     bool,
 	repeat_rate:     i32,
