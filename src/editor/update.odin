@@ -115,7 +115,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 	if old_ring != pointer_ring_rect(s) {
 		result.dirty = raster.rect_union(
 			result.dirty,
-			raster.rect_union(old_ring, pointer_ring_rect(s)),
+			raster.rect_union(grow_ui(s, old_ring), grow_ui(s, pointer_ring_rect(s))),
 		)
 	}
 	// Arm or cancel the HUD timer when the readout changed or hid.

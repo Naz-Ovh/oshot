@@ -190,13 +190,29 @@ hud_dirty_rect :: proc(s: ^State) -> raster.Rect {
 	return grow_ui(s, size_hud_rect(s))
 }
 
-// pointer_ring_rect returns the brush-size ring's rect, or empty when it should not show.
-pointer_ring_rect :: proc(s: ^State) -> raster.Rect {
+// pointer_ring_geom computes the center, radii, and stroke widths of the brush-size ring.
+@(private)
+pointer_ring_geom :: proc(s: ^State) -> (center: Point, outer_r, outer_w, inner_r, inner_w: f32, ok: bool) {
 	if !hud_should_show_ring(s) {
-		return {}
+		return
 	}
 	target, _ := size_target(s)
 	d := max(target.size * s.ui_scale, 2) + 2 * s.ui_scale
-	half := d / 2
-	return raster.Rect{i32(s.pointer[0] - half), i32(s.pointer[1] - half), i32(d), i32(d)}
+	radius := d / 2
+	scale := s.ui_scale
+	return s.pointer, radius - 0.5, 2 * scale, radius - 0.5 - scale, scale, true
+}
+
+// pointer_ring_rect returns the brush-size ring's full painted rect, or empty when hidden.
+pointer_ring_rect :: proc(s: ^State) -> raster.Rect {
+	center, outer_r, outer_w, _, _, ok := pointer_ring_geom(s)
+	if !ok {
+		return {}
+	}
+	extent := outer_r + outer_w / 2 + 1
+	x0 := i32(math.floor(center[0] - extent))
+	y0 := i32(math.floor(center[1] - extent))
+	x1 := i32(math.ceil(center[0] + extent))
+	y1 := i32(math.ceil(center[1] + extent))
+	return raster.Rect{x0, y0, x1 - x0, y1 - y0}
 }

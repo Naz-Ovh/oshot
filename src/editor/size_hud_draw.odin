@@ -139,14 +139,10 @@ draw_hud_bar :: proc(
 
 // Draws the pointer ring around the pointer.
 draw_pointer_ring :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
-	r := pointer_ring_rect(s)
-	if raster.rect_empty(r) {
+	center, outer_r, outer_w, inner_r, inner_w, ok := pointer_ring_geom(s)
+	if !ok {
 		return
 	}
-	cx := f32(r.x) + f32(r.w) / 2
-	cy := f32(r.y) + f32(r.h) / 2
-	radius := f32(r.w) / 2
-	scale := s.ui_scale
-	raster.stroke_circle(target, origin, {cx, cy}, radius - 0.5, 2 * scale, 0x9900_0000)
-	raster.stroke_circle(target, origin, {cx, cy}, radius - 0.5 - scale, scale, 0xFFFF_FFFF)
+	raster.stroke_circle(target, origin, center, outer_r, outer_w, 0x9900_0000)
+	raster.stroke_circle(target, origin, center, inner_r, inner_w, 0xFFFF_FFFF)
 }

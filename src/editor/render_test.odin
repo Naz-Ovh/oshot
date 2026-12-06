@@ -166,3 +166,95 @@ test_tiled_live_shapes_match_full_frame :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+// Renders state A, applies events, redraws only result.dirty, and compares with a full render.
+expect_damage_matches_full :: proc(
+	t: ^testing.T,
+	s: ^State,
+	events: []Event,
+	label: string,
+) {
+	w, h := s.image.width, s.image.height
+	full_rect := raster.Rect{0, 0, w, h}
+	inc_data, inc := render_target(w, h)
+	full_data, full := render_target(w, h)
+	render(s, inc, {0, 0}, full_rect)
+	res := update(s, events)
+	dirty := raster.rect_intersect(res.dirty, full_rect)
+	if !raster.rect_empty(dirty) {
+		render(s, inc, {0, 0}, dirty)
+	}
+	render(s, full, {0, 0}, full_rect)
+	for i in 0 ..< len(full_data) {
+		if full_data[i] != inc_data[i] {
+			x := i32(i) % w
+			y := i32(i) / w
+			testing.expectf(
+				t,
+				false,
+				"%s pixel (%d,%d) differs: inc=%08x full=%08x",
+				label,
+				x,
+				y,
+				inc_data[i],
+				full_data[i],
+			)
+			return
+		}
+	}
+}
+
+@(test)
+test_damage_pointer_ring_moves_and_hides :: proc(t: ^testing.T) {
+	s := test_state(300, 200)
+	for &p in s.image.data {
+		p = 0xFF80_8080
+	}
+	s.selection = raster.Rect{0, 0, 300, 200}
+	s.tool = .Marker
+	update(
+		&s,
+		[]Event {
+			Pointer_Move{pos = {100, 100}},
+			Pointer_Scroll{pos = {100, 100}, steps = 2},
+		},
+	)
+	expect_damage_matches_full(t, &s, []Event{Pointer_Move{pos = {107, 103}}}, "ring move (7,3)")
+	expect_damage_matches_full(
+		t,
+		&s,
+		[]Event{Pointer_Move{pos = {107.5, 103.5}}},
+		"ring move (0.5,0.5)",
+	)
+	expect_damage_matches_full(t, &s, []Event{Timer_Fired{timer = .Hud}}, "ring hide on Hud")
+}
+
+@(test)
+test_damage_transform_box_moves :: proc(t: ^testing.T) {
+	s := test_state(300, 200)
+	for &p in s.image.data {
+		p = 0xFF80_8080
+	}
+	s.selection = raster.Rect{0, 0, 300, 200}
+	_ = test_rect(&s, {40, 40}, {100, 80})
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {45, 40}, pressed = true},
+			Pointer_Button{pos = {45, 40}, pressed = false},
+		},
+	)
+	update(&s, []Event{Pointer_Button{pos = {60, 40}, pressed = true}})
+	expect_damage_matches_full(
+		t,
+		&s,
+		[]Event{Pointer_Move{pos = {95, 70}}},
+		"transform box move",
+	)
+	expect_damage_matches_full(
+		t,
+		&s,
+		[]Event{Pointer_Button{pos = {95, 70}, pressed = false}},
+		"transform box release",
+	)
+}

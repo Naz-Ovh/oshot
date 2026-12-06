@@ -393,6 +393,6 @@ hover_outline_rect :: proc(s: ^State) -> raster.Rect {
 	if raster.rect_empty(b) {
 		return {}
 	}
-	m := ui_size(6, s.ui_scale) + 2
+	m := ui_size(6, s.ui_scale) + ui_size(2, s.ui_scale) + 1
 	return raster.Rect{b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m}
 }
