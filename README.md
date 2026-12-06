@@ -15,7 +15,7 @@ This downloads the latest release for Linux x86-64, verifies its SHA-256 checksu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Naz-Ovh/oshot/main/install.sh | bash -s -- --user            # no sudo, installs to ~/.local/bin/oshot
-curl -fsSL https://raw.githubusercontent.com/Naz-Ovh/oshot/main/install.sh | bash -s -- --version v0.1.0  # a specific release
+curl -fsSL https://raw.githubusercontent.com/Naz-Ovh/oshot/main/install.sh | bash -s -- --version v0.2.0  # a specific release
 curl -fsSL https://raw.githubusercontent.com/Naz-Ovh/oshot/main/install.sh | bash -s -- --uninstall
 ```
 

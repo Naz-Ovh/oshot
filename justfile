@@ -6,7 +6,7 @@ bin := "oshot"
 odinfmt := env("ODINFMT", "odinfmt")
 # nfpm packages .deb, .rpm, and .pkg.tar.zst; set NFPM when it is not on PATH.
 nfpm := env("NFPM", "nfpm")
-version := `git describe --tags --abbrev=0 2>/dev/null || echo "0.1.0"`
+version := `git describe --tags --abbrev=0 2>/dev/null || echo "0.2.0"`
 vet_flags := "-vet -vet-style -vet-semicolon -vet-tabs -vet-using-param -vet-nil-deref -vet-uninitialized -vet-atomic-access -disallow-do -warnings-as-errors"
 
 # List available recipes.

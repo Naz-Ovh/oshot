@@ -15,7 +15,7 @@ Command :: enum u8 {
 	Settings_Set,
 }
 
-VERSION: string : #config(OSHOT_VERSION, "0.1.0")
+VERSION: string : #config(OSHOT_VERSION, "0.2.0")
 
 USAGE :: `usage: oshot <command>
 
