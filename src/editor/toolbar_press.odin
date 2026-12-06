@@ -135,7 +135,18 @@ press_button :: proc(s: ^State, button: Button) -> (dirty: raster.Rect, finish: 
 	switch button {
 	case .None:
 		return {}, .None
-	case .Crop, .Select, .Rect, .Ellipse, .Line, .Arrow, .Pen, .Marker, .Text, .Badge, .Blur, .Pixelate:
+	case .Crop,
+	     .Select,
+	     .Rect,
+	     .Ellipse,
+	     .Line,
+	     .Arrow,
+	     .Pen,
+	     .Marker,
+	     .Text,
+	     .Badge,
+	     .Blur,
+	     .Pixelate:
 		// Tool buttons were handled above; this keeps the switch exhaustive.
 		return invalidate, .None
 	case .Symbols:

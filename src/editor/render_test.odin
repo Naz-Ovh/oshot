@@ -168,12 +168,7 @@ test_tiled_live_shapes_match_full_frame :: proc(t: ^testing.T) {
 }
 
 // Renders state A, applies events, redraws only result.dirty, and compares with a full render.
-expect_damage_matches_full :: proc(
-	t: ^testing.T,
-	s: ^State,
-	events: []Event,
-	label: string,
-) {
+expect_damage_matches_full :: proc(t: ^testing.T, s: ^State, events: []Event, label: string) {
 	w, h := s.image.width, s.image.height
 	full_rect := raster.Rect{0, 0, w, h}
 	inc_data, inc := render_target(w, h)
@@ -214,10 +209,7 @@ test_damage_pointer_ring_moves_and_hides :: proc(t: ^testing.T) {
 	s.tool = .Marker
 	update(
 		&s,
-		[]Event {
-			Pointer_Move{pos = {100, 100}},
-			Pointer_Scroll{pos = {100, 100}, steps = 2},
-		},
+		[]Event{Pointer_Move{pos = {100, 100}}, Pointer_Scroll{pos = {100, 100}, steps = 2}},
 	)
 	expect_damage_matches_full(t, &s, []Event{Pointer_Move{pos = {107, 103}}}, "ring move (7,3)")
 	expect_damage_matches_full(
@@ -245,12 +237,7 @@ test_damage_transform_box_moves :: proc(t: ^testing.T) {
 		},
 	)
 	update(&s, []Event{Pointer_Button{pos = {60, 40}, pressed = true}})
-	expect_damage_matches_full(
-		t,
-		&s,
-		[]Event{Pointer_Move{pos = {95, 70}}},
-		"transform box move",
-	)
+	expect_damage_matches_full(t, &s, []Event{Pointer_Move{pos = {95, 70}}}, "transform box move")
 	expect_damage_matches_full(
 		t,
 		&s,

@@ -165,9 +165,7 @@ ellipse_distance :: proc "contextless" (dx, dy: f32, radii: [2]f32) -> f32 {
 	nx := dx / radii[0]
 	ny := dy / radii[1]
 	norm := math.sqrt(nx * nx + ny * ny)
-	gradient := math.sqrt(
-		(nx / radii[0]) * (nx / radii[0]) + (ny / radii[1]) * (ny / radii[1]),
-	)
+	gradient := math.sqrt((nx / radii[0]) * (nx / radii[0]) + (ny / radii[1]) * (ny / radii[1]))
 	if gradient > 0 {
 		return (norm - 1) * norm / gradient
 	}

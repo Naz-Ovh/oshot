@@ -192,7 +192,13 @@ hud_dirty_rect :: proc(s: ^State) -> raster.Rect {
 
 // pointer_ring_geom computes the center, radii, and stroke widths of the brush-size ring.
 @(private)
-pointer_ring_geom :: proc(s: ^State) -> (center: Point, outer_r, outer_w, inner_r, inner_w: f32, ok: bool) {
+pointer_ring_geom :: proc(
+	s: ^State,
+) -> (
+	center: Point,
+	outer_r, outer_w, inner_r, inner_w: f32,
+	ok: bool,
+) {
 	if !hud_should_show_ring(s) {
 		return
 	}

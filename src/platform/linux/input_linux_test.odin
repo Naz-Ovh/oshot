@@ -147,7 +147,7 @@ test_keyboard_modifiers_and_leave_emit_modifiers_changed :: proc(t: ^testing.T) 
 	endian.unchecked_put_u32le(body[4:8], shift)
 	ev := wayland.Event {
 		opcode = WL_KEYBOARD_EVENT_MODIFIERS,
-		args   = {body = body[:]},
+		args = {body = body[:]},
 	}
 	stop, err := keyboard_event(&d, &inp, &ev, &events, &count)
 	testing.expect(t, !stop && err == nil)

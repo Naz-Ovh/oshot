@@ -69,11 +69,7 @@ input_emit_modifiers :: proc(inp: ^Input, events: ^[MAX_EVENTS]editor.Event, cou
 	push_event(
 		events,
 		count,
-		editor.Modifiers_Changed {
-			shift = .Shift in mods,
-			ctrl = .Ctrl in mods,
-			alt = .Alt in mods,
-		},
+		editor.Modifiers_Changed{shift = .Shift in mods, ctrl = .Ctrl in mods, alt = .Alt in mods},
 	)
 }
 

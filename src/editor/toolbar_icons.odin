@@ -108,7 +108,12 @@ ico_ellipse_ring :: proc(
 	} else {
 		buf = make([]u8, needed, context.temp_allocator)
 	}
-	m := raster.Mask{data = buf, width = clip.w, height = clip.h, stride = clip.w}
+	m := raster.Mask {
+		data   = buf,
+		width  = clip.w,
+		height = clip.h,
+		stride = clip.w,
+	}
 	sub_center := [2]f32{c[0] - f32(origin[0]) - f32(clip.x), c[1] - f32(origin[1]) - f32(clip.y)}
 	dirty := raster.mask_ellipse(m, sub_center, {rx, ry}, half_w)
 	sub_dst := raster.Pixels {
