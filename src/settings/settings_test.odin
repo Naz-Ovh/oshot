@@ -210,7 +210,7 @@ test_format_exact_output :: proc(t: ^testing.T) {
 	text, err := format(s)
 	defer delete(text)
 	testing.expect(t, err == nil)
-	expected := "# Oshot settings. One \"key = value\" per line.\n\n# Global shortcut that starts a screenshot, as a GTK accelerator.\nhotkey = <Shift><Super>s\n\n# Folder for saved screenshots. Empty means ~/Pictures/Screenshots.\nsave_dir = \n\n# Annotation color as #RRGGBB.\ncolor = #E53935\n\n# Annotation stroke width in logical pixels: 2, 4, 6, 10 or 16.\nwidth = 4\n\n# Tool selected when the editor opens.\ntool = select\n"
+	expected := "# Oshot settings. One \"key = value\" per line.\n\n# Global shortcut that starts a screenshot, as a GTK accelerator.\nhotkey = <Shift><Super>s\n\n# Folder for saved screenshots. Empty means ~/Pictures/Screenshots.\nsave_dir = \n\n# Annotation color as #RRGGBB.\ncolor = #E53935\n\n# Annotation stroke width in logical pixels: 2, 4, 6, 10 or 16.\nwidth = 4\n\n# Tool selected when the editor opens.\ntool = crop\n"
 	testing.expect_value(t, text, expected)
 }
 

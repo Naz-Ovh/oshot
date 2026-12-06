@@ -1,5 +1,6 @@
 package editor
 
+import "../raster"
 import "core:testing"
 
 @(test)
@@ -107,4 +108,62 @@ test_single_point_stroke_is_discarded :: proc(t: ^testing.T) {
 		testing.expect_value(t, len(s.points), 0)
 		testing.expect_value(t, len(s.shapes), 0)
 	}
+}
+
+@(test)
+test_crop_tool_moves_resizes_reselects_and_ignores_shapes :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.selection = {50, 50, 100, 80}
+	_ = test_rect(&s, {70, 70}, {110, 100})
+	s.tool = .Crop
+
+	// Press and drag inside the selection (even over a shape): moves selection, does not pick.
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {75, 70}, pressed = true},
+			Pointer_Move{pos = {95, 85}},
+			Pointer_Button{pos = {95, 85}, pressed = false},
+		},
+	)
+	testing.expect_value(t, len(s.picked), 0)
+	testing.expect_value(t, s.selection, raster.Rect{70, 65, 100, 80})
+
+	// Drag on SE handle resizes the selection.
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {170, 145}, pressed = true},
+			Pointer_Move{pos = {190, 165}},
+			Pointer_Button{pos = {190, 165}, pressed = false},
+		},
+	)
+	testing.expect_value(t, s.selection, raster.Rect{70, 65, 120, 100})
+
+	// Drag outside creates a new selection.
+	update(
+		&s,
+		[]Event {
+			Pointer_Button{pos = {10, 10}, pressed = true},
+			Pointer_Move{pos = {40, 45}},
+			Pointer_Button{pos = {40, 45}, pressed = false},
+		},
+	)
+	testing.expect_value(t, s.selection, raster.Rect{10, 10, 30, 35})
+}
+
+@(test)
+test_crop_key_shortcut_vs_copy_and_typing :: proc(t: ^testing.T) {
+	s := test_state(400, 400)
+	s.tool = .Rectangle
+	update(&s, []Event{Key_Press{key = .Char, char = 'c'}})
+	testing.expect_value(t, s.tool, Tool.Crop)
+
+	res := update(&s, []Event{Key_Press{key = .Char, char = 'c', ctrl = true}})
+	testing.expect_value(t, res.finish, Finish.Copy)
+
+	new_text_at(&s, {20, 20})
+	update(&s, []Event{Key_Press{key = .Char, char = 'c', text = 'c'}})
+	ts := s.shapes[0].kind.(Text_Shape)
+	testing.expect_value(t, run_text(&s, s.runs[int(u32(ts.run))]), "c")
 }

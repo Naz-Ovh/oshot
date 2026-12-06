@@ -9,7 +9,11 @@ BOX_SHADOW :: u32(0x7300_0000)
 
 // transform_dirty_rect returns the rect covering the transform box and handles.
 transform_dirty_rect :: proc(s: ^State) -> raster.Rect {
-	if s.typed.active || s.badge_dragging || s.drawing.kind != .Select || len(s.picked) == 0 {
+	if s.typed.active ||
+	   s.badge_dragging ||
+	   s.drawing.kind != .Select ||
+	   s.tool == .Crop ||
+	   len(s.picked) == 0 {
 		return {}
 	}
 	dirty: raster.Rect
@@ -37,7 +41,11 @@ transform_dirty_rect :: proc(s: ^State) -> raster.Rect {
 
 // draw_transform draws the transform box, outlines, handles and marquee.
 draw_transform :: proc(s: ^State, target: raster.Pixels, origin: [2]i32) {
-	if s.typed.active || s.badge_dragging || s.drawing.kind != .Select || len(s.picked) == 0 {
+	if s.typed.active ||
+	   s.badge_dragging ||
+	   s.drawing.kind != .Select ||
+	   s.tool == .Crop ||
+	   len(s.picked) == 0 {
 		return
 	}
 	scale := s.ui_scale

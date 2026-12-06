@@ -207,6 +207,13 @@ compute_cursor :: proc(s: ^State) -> Cursor {
 	if !raster.rect_empty(toolbar_rect(s)) && toolbar_hit(s, s.pointer) != .None {
 		return .Default
 	}
+	if s.tool == .Crop {
+		handle := hit_test(s, s.pointer)
+		if handle == .None {
+			return .Crosshair
+		}
+		return cursor_for(handle)
+	}
 	if s.tool != .Select {
 		return .Crosshair
 	}

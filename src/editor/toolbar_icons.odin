@@ -198,6 +198,11 @@ draw_icon :: proc(
 	color: u32,
 ) {
 	switch name {
+	case "crop":
+		ico_line(target, origin, box, {6, 2.5}, {6, 14}, 1.6, color)
+		ico_line(target, origin, box, {6, 14}, {17.5, 14}, 1.6, color)
+		ico_line(target, origin, box, {2.5, 6}, {14, 6}, 1.6, color)
+		ico_line(target, origin, box, {14, 6}, {14, 17.5}, 1.6, color)
 	case "select":
 		ico_polyline(target, origin, box, SELECT_POINTS[:], 1.6, color)
 		ico_line(target, origin, box, SELECT_POINTS[6], SELECT_POINTS[0], 1.6, color)

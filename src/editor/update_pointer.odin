@@ -190,7 +190,7 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 		}
 		return dirty, .None
 	}
-	if raster.rect_empty(s.selection) && s.tool == .Select {
+	if raster.rect_empty(s.selection) && (s.tool == .Select || s.tool == .Crop) {
 		s.drag = Drag {
 			active    = true,
 			handle    = .None,
@@ -206,6 +206,15 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 		return raster.rect_union(dirty, d), f
 	}
 	// 6. The active tool.
+	if s.tool == .Crop {
+		s.drag = Drag {
+			active    = true,
+			handle    = .Inside,
+			start     = p,
+			start_sel = s.selection,
+		}
+		return dirty, .None
+	}
 	if s.tool == .Select {
 		return press_select(s, p), .None
 	}

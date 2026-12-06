@@ -90,6 +90,8 @@ centered_box :: proc "contextless" (cell: raster.Rect, side: i32) -> raster.Rect
 @(private)
 button_icon_name :: proc "contextless" (button: Button) -> string {
 	switch button {
+	case .Crop:
+		return "crop"
 	case .Select:
 		return "select"
 	case .Rect:

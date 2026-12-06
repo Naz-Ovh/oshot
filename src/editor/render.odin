@@ -149,7 +149,7 @@ live_shape :: proc(s: ^State) -> Shape {
 			a = k.a,
 			b = k.b,
 		}
-	case .Select, .Text, .Badge:
+	case .Crop, .Select, .Text, .Badge:
 	}
 	return shape
 }

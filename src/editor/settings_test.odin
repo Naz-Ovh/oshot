@@ -23,6 +23,7 @@ test_parse_hex_color :: proc(t: ^testing.T) {
 
 @(test)
 test_tool_from_name :: proc(t: ^testing.T) {
+	testing.expect_value(t, tool_from_name("crop"), Tool.Crop)
 	testing.expect_value(t, tool_from_name("select"), Tool.Select)
 	testing.expect_value(t, tool_from_name("rectangle"), Tool.Rectangle)
 	testing.expect_value(t, tool_from_name("text"), Tool.Text)

@@ -20,12 +20,12 @@ test_toolbar_visible_with_selection :: proc(t: ^testing.T) {
 
 @(test)
 test_toolbar_width_at_scales :: proc(t: ^testing.T) {
-	// At scale 1 the toolbar is 748 wide and 46 high.
+	// At scale 1 the toolbar is 782 wide and 46 high.
 	s := test_state(2000, 800)
 	s.ui_scale = 1
 	s.selection = raster.Rect{200, 200, 800, 300}
 	m := toolbar_metrics(&s)
-	testing.expect_value(t, m.width, i32(748))
+	testing.expect_value(t, m.width, i32(782))
 	testing.expect_value(t, m.height, i32(46))
 
 	// At scale 2 the metrics double.
@@ -33,7 +33,7 @@ test_toolbar_width_at_scales :: proc(t: ^testing.T) {
 	s2.ui_scale = 2
 	s2.selection = raster.Rect{400, 400, 1600, 600}
 	m2 := toolbar_metrics(&s2)
-	testing.expect_value(t, m2.width, i32(1496))
+	testing.expect_value(t, m2.width, i32(1564))
 	testing.expect_value(t, m2.height, i32(92))
 }
 
@@ -41,11 +41,11 @@ test_toolbar_width_at_scales :: proc(t: ^testing.T) {
 test_toolbar_hit_first_middle_last :: proc(t: ^testing.T) {
 	s := test_state(2000, 800)
 	s.selection = raster.Rect{200, 200, 1000, 300}
-	first := toolbar_button_rect(&s, .Select)
+	first := toolbar_button_rect(&s, .Crop)
 	testing.expect_value(
 		t,
 		toolbar_hit(&s, {f32(first.x + first.w / 2), f32(first.y + first.h / 2)}),
-		Button.Select,
+		Button.Crop,
 	)
 
 	middle := toolbar_button_rect(&s, .Badge)
@@ -143,4 +143,14 @@ test_ellipse_icon_is_oval :: proc(t: ^testing.T) {
 	// Circle of r = 6.75 would paint y = 3.25 strongly; an ellipse with ry = 5.5 is dimmer/empty outside.
 	testing.expect(t, buf[2 * 20 + 10] == 0)
 	testing.expect(t, buf[4 * 20 + 10] > buf[3 * 20 + 10])
+}
+
+@(test)
+test_toolbar_crop_first_and_separators :: proc(t: ^testing.T) {
+	testing.expect_value(t, BUTTON_COUNT, 20)
+	testing.expect_value(t, len(BUTTON_ORDER), 20)
+	testing.expect_value(t, BUTTON_ORDER[0], Button.Crop)
+	testing.expect_value(t, BUTTON_ORDER[1], Button.Select)
+	expected_ends := [6]int{1, 7, 10, 12, 13, 16}
+	testing.expect_value(t, BUTTON_GROUP_END, expected_ends)
 }

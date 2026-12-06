@@ -25,6 +25,7 @@ With no selection, `Enter`, `Ctrl+C` and `Ctrl+S` use the whole screen under the
 | `Space` | open or close the layers window; while typing, it types a space |
 | arrows | move the picked shapes by 1 pixel, or the selection when nothing is picked |
 | `Shift` + arrows | move by 10 pixels |
+| `C` | Crop tool |
 | `V` | Select tool |
 | `R` | Rectangle tool |
 | `E` | Ellipse tool |
@@ -72,7 +73,7 @@ second image saved in the same second gets `_2`, then `_3`.
 
 ## Annotating
 
-The toolbar appears under the selection, in groups: Select; Rectangle,
+The toolbar appears under the selection, in groups: Crop and Select; Rectangle,
 Ellipse, Line, Arrow, Pen and Marker; Text, Badge and Symbols; Blur and
 Pixelate; the style chip; Undo, Redo and Layers; Copy, Save and Close.
 Resting the pointer on a button for half a second shows its name and key.
@@ -93,6 +94,7 @@ new value for 1.2 seconds, and consecutive steps merge into one undo step.
 
 | Kind | Size means | Range | Default |
 | --- | --- | --- | --- |
+| Crop, Select | — | — | — |
 | Rectangle, Ellipse | outline width | 1–32 | 4 |
 | Line, Arrow, Pen | stroke width | 1–32 | 4 |
 | Marker | highlight width | 8–64 | 20 |

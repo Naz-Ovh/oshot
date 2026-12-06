@@ -143,7 +143,7 @@ size_kind_for_tool :: proc "contextless" (tool: Tool) -> (kind: Size_Kind, ok: b
 		return .Blur, true
 	case .Pixelate:
 		return .Pixelate, true
-	case .Select:
+	case .Crop, .Select:
 	}
 	return .Rect, false
 }

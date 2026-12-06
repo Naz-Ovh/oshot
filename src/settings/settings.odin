@@ -41,7 +41,7 @@ DEFAULT_COLOR :: "#E53935"
 
 DEFAULT_WIDTH :: 4
 
-DEFAULT_TOOL :: "select"
+DEFAULT_TOOL :: "crop"
 
 HOTKEY_MAX_BYTES :: 64
 
@@ -51,7 +51,8 @@ SAVE_DIR_MAX_BYTES :: 4096
 WIDTHS :: [5]int{2, 4, 6, 10, 16}
 
 // TOOL_NAMES lists the valid starting tools.
-TOOL_NAMES :: [11]string {
+TOOL_NAMES :: [12]string {
+	"crop",
 	"select",
 	"rectangle",
 	"ellipse",

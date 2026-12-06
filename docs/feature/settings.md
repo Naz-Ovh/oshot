@@ -17,9 +17,9 @@ defaults when it is missing and never overwrites it after that.
 | `save_dir` | empty | the folder `Ctrl+S` writes to; empty means `~/Pictures/Screenshots` |
 | `color` | `#E53935` | the annotation color the editor starts with |
 | `width` | `4` | the starting size of the stroke tools in logical pixels: 2, 4, 6, 10 or 16 |
-| `tool` | `select` | the tool selected when the editor opens |
+| `tool` | `crop` | the tool selected when the editor opens |
 
-The `tool` value is one of `select`, `rectangle`, `ellipse`, `line`, `arrow`,
+The `tool` value is one of `crop`, `select`, `rectangle`, `ellipse`, `line`, `arrow`,
 `pen`, `marker`, `text`, `badge`, `blur`, `pixelate`.
 
 The `width` setting seeds only the stroke tools (Rectangle, Ellipse, Line,

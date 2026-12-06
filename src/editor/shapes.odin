@@ -16,6 +16,7 @@ Tool :: enum u8 {
 	Badge,
 	Blur,
 	Pixelate,
+	Crop,
 }
 
 // Style is a shape's color and stroke width.

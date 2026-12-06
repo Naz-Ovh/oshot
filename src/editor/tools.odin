@@ -161,6 +161,9 @@ set_tool :: proc(s: ^State, tool: Tool) -> raster.Rect {
 	}
 	s.symbol_index = -1
 	s.tool = tool
+	if len(s.picked) > 0 {
+		dirty = raster.rect_union(dirty, transform_dirty_rect(s))
+	}
 	for id in s.picked {
 		dirty = raster.rect_union(dirty, grow_ui(s, shape_bounds(s, id)))
 	}
@@ -322,7 +325,7 @@ finish_shape :: proc(s: ^State) -> raster.Rect {
 			a = k.a,
 			b = k.b,
 		}
-	case .Select, .Pen, .Marker, .Text, .Badge:
+	case .Crop, .Select, .Pen, .Marker, .Text, .Badge:
 		return previous
 	}
 	r := commit_shape(s, kind)

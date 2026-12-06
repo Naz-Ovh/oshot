@@ -5,6 +5,7 @@ import "../raster"
 // Button names one toolbar control, in left-to-right order.
 Button :: enum u8 {
 	None,
+	Crop,
 	Select,
 	Rect,
 	Ellipse,
@@ -27,7 +28,7 @@ Button :: enum u8 {
 }
 
 // BUTTON_COUNT is the number of toolbar buttons.
-BUTTON_COUNT :: 19
+BUTTON_COUNT :: 20
 
 // Toolbar layout constants in logical pixels.
 TOOLBAR_BUTTON :: 32
@@ -38,7 +39,8 @@ TOOLBAR_GROUP_GAP :: 17
 TOOLBAR_SEPARATOR :: 20
 
 // BUTTON_ORDER lists the buttons left to right; a group break sits after each listed group.
-BUTTON_ORDER := [19]Button {
+BUTTON_ORDER := [20]Button {
+	.Crop,
 	.Select,
 	.Rect,
 	.Ellipse,
@@ -61,7 +63,7 @@ BUTTON_ORDER := [19]Button {
 }
 
 // BUTTON_GROUP_END marks the last button of each group (a separator follows).
-BUTTON_GROUP_END := [6]int{0, 6, 9, 11, 12, 15}
+BUTTON_GROUP_END := [6]int{1, 7, 10, 12, 13, 16}
 
 // Toolbar metrics in capture pixels.
 Toolbar_Metrics :: struct {
@@ -83,8 +85,9 @@ toolbar_metrics :: proc "contextless" (s: ^State) -> Toolbar_Metrics {
 	pad := i32(TOOLBAR_PADDING * s.ui_scale + 0.5)
 	border := ui_size(1, s.ui_scale)
 	sep := i32(TOOLBAR_SEPARATOR * s.ui_scale + 0.5)
-	// width = 2·border + 2·pad + 19·b + 12·gap + 6·group; height = b + 2·pad + 2·border.
-	width := 2 * border + 2 * pad + BUTTON_COUNT * b + 12 * gap + 6 * group
+	group_gaps := i32(len(BUTTON_GROUP_END))
+	intra_gaps := i32(BUTTON_COUNT - 1) - group_gaps
+	width := 2 * border + 2 * pad + BUTTON_COUNT * b + intra_gaps * gap + group_gaps * group
 	height := b + 2 * pad + 2 * border
 	return Toolbar_Metrics {
 		button = b,
@@ -160,26 +163,27 @@ toolbar_hit :: proc(s: ^State, p: Point) -> Button {
 // BUTTON_ORDER_INDEX maps a button to its slot in BUTTON_ORDER, or -1.
 BUTTON_ORDER_INDEX := [Button]int {
 	.None     = -1,
-	.Select   = 0,
-	.Rect     = 1,
-	.Ellipse  = 2,
-	.Line     = 3,
-	.Arrow    = 4,
-	.Pen      = 5,
-	.Marker   = 6,
-	.Text     = 7,
-	.Badge    = 8,
-	.Symbols  = 9,
-	.Blur     = 10,
-	.Pixelate = 11,
-	.Style    = 12,
-	.Undo     = 13,
-	.Redo     = 14,
-	.Layers   = 15,
-	.Copy     = 16,
-	.Save     = 17,
-	.Close    = 18,
+	.Crop     = 0,
+	.Select   = 1,
+	.Rect     = 2,
+	.Ellipse  = 3,
+	.Line     = 4,
+	.Arrow    = 5,
+	.Pen      = 6,
+	.Marker   = 7,
+	.Text     = 8,
+	.Badge    = 9,
+	.Symbols  = 10,
+	.Blur     = 11,
+	.Pixelate = 12,
+	.Style    = 13,
+	.Undo     = 14,
+	.Redo     = 15,
+	.Layers   = 16,
+	.Copy     = 17,
+	.Save     = 18,
+	.Close    = 19,
 }
 
 // BUTTON_SEPARATORS_BEFORE counts the group separators before each slot.
-BUTTON_SEPARATORS_BEFORE := [19]int{0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 5, 5}
+BUTTON_SEPARATORS_BEFORE := [20]int{0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5, 5, 6, 6, 6}

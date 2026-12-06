@@ -159,6 +159,8 @@ char_key :: proc(s: ^State, e: Key_Press) -> raster.Rect {
 		return {}
 	}
 	switch e.char {
+	case 'c':
+		return set_tool(s, .Crop)
 	case 'v':
 		return set_tool(s, .Select)
 	case 'r':

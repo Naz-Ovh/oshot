@@ -5,6 +5,7 @@ import "../raster"
 // TOOL_LABEL names the toolbar buttons for tooltips.
 BUTTON_LABEL := [Button]string {
 	.None     = "",
+	.Crop     = "Crop",
 	.Select   = "Select",
 	.Rect     = "Rectangle",
 	.Ellipse  = "Ellipse",
@@ -29,6 +30,7 @@ BUTTON_LABEL := [Button]string {
 // BUTTON_KEY names each button's shortcut for the tooltip key chip.
 BUTTON_KEY := [Button]string {
 	.None     = "",
+	.Crop     = "C",
 	.Select   = "V",
 	.Rect     = "R",
 	.Ellipse  = "E",
@@ -53,6 +55,8 @@ BUTTON_KEY := [Button]string {
 // TOOL_FOR_BUTTON maps a tool button to its tool, or .Select for non-tool buttons.
 tool_button :: proc "contextless" (button: Button) -> (tool: Tool, ok: bool) {
 	switch button {
+	case .Crop:
+		return .Crop, true
 	case .Select:
 		return .Select, true
 	case .Rect:
@@ -89,6 +93,8 @@ button_is_tool :: proc "contextless" (button: Button) -> bool {
 // button_for_tool returns the toolbar button that selects a tool.
 button_for_tool :: proc "contextless" (tool: Tool) -> Button {
 	switch tool {
+	case .Crop:
+		return .Crop
 	case .Select:
 		return .Select
 	case .Rectangle:
@@ -129,7 +135,7 @@ press_button :: proc(s: ^State, button: Button) -> (dirty: raster.Rect, finish: 
 	switch button {
 	case .None:
 		return {}, .None
-	case .Select, .Rect, .Ellipse, .Line, .Arrow, .Pen, .Marker, .Text, .Badge, .Blur, .Pixelate:
+	case .Crop, .Select, .Rect, .Ellipse, .Line, .Arrow, .Pen, .Marker, .Text, .Badge, .Blur, .Pixelate:
 		// Tool buttons were handled above; this keeps the switch exhaustive.
 		return invalidate, .None
 	case .Symbols:
@@ -162,6 +168,7 @@ toolbar_button_disabled :: proc "contextless" (s: ^State, button: Button) -> boo
 	case .Redo:
 		return len(s.redo_stack) == 0
 	case .None,
+	     .Crop,
 	     .Select,
 	     .Rect,
 	     .Ellipse,
@@ -206,6 +213,7 @@ button_active :: proc(s: ^State, button: Button) -> bool {
 	case .Layers:
 		return s.panel_open
 	case .None,
+	     .Crop,
 	     .Select,
 	     .Rect,
 	     .Ellipse,

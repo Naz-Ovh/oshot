@@ -53,6 +53,8 @@ hex_digit :: proc(c: u8) -> (u8, bool) {
 @(private)
 tool_from_name :: proc(name: string) -> Tool {
 	switch name {
+	case "crop":
+		return .Crop
 	case "rectangle":
 		return .Rectangle
 	case "ellipse":

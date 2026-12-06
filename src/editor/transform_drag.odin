@@ -30,7 +30,7 @@ Transform_Point :: struct {
 // transform_handle_points fills out with the current transform handles and returns the count.
 transform_handle_points :: proc(s: ^State, out: []Transform_Point) -> int {
 	n := 0
-	if s.typed.active || s.drawing.kind != .Select || s.badge_dragging {
+	if s.typed.active || s.drawing.kind != .Select || s.tool == .Crop || s.badge_dragging {
 		return 0
 	}
 	if len(s.picked) == 0 {
