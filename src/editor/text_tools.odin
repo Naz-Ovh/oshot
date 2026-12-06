@@ -198,7 +198,7 @@ type_delete_word :: proc(s: ^State) -> raster.Rect {
 	return grow_ui(s, raster.rect_union(before, after))
 }
 
-// Places the next numbered badge centered at p.
+// Places the next numbered badge centered at p and starts a tip drag.
 press_badge :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	number := next_badge_number(s)
 	width := s.sizes[.Badge] * s.ui_scale
@@ -212,8 +212,9 @@ press_badge :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish)
 	append(&s.shapes, shape)
 	id := Shape_Id(u32(len(s.shapes) - 1))
 	add_to_layer(s, id)
-	push_edit(s, Edit_Add{id = id})
 	s.selected = id
+	s.badge_dragging = true
+	s.badge_id = id
 	return grow_ui(s, shape_bounds(s, id)), .None
 }
 

@@ -153,6 +153,7 @@ State :: struct {
 	drag:                    Drag,
 	pointer:                 Point,
 	cursor:                  Cursor,
+	shift_held:              bool, // Shift is down, from the last key event (for drag snapping)
 	border:                  i32,
 	handle_size:             i32,
 	hit_radius:              i32,
@@ -170,6 +171,8 @@ State :: struct {
 	shape_dragging:          bool, // Select tool moving a shape
 	shape_drag_start:        Point,
 	shape_drag_start_offset: Point,
+	badge_dragging:          bool, // Badge tool dragging a pointer tip
+	badge_id:                Shape_Id, // the badge being dragged, or NO_SHAPE
 	handoff_previous:        raster.Rect, // previous live-shape bounds during a drag
 	point_last:              Point, // last pen/marker point
 	point_has_last:          bool,

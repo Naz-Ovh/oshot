@@ -33,6 +33,7 @@ update :: proc(s: ^State, events: []Event) -> (result: Update_Result) {
 				finished = true
 			}
 		case Key_Press:
+			s.shift_held = e.shift
 			dirty, finish := key_press(s, e)
 			result.dirty = raster.rect_union(result.dirty, dirty)
 			if finish != .None {
@@ -192,6 +193,9 @@ pointer_move :: proc(s: ^State, e: Pointer_Move) -> raster.Rect {
 	}
 	s.pointer = e.pos
 	dirty := hover_update(s, e.pos)
+	if s.badge_dragging {
+		return raster.rect_union(dirty, badge_move(s, e.pos, s.shift_held))
+	}
 	if s.shape_dragging {
 		return raster.rect_union(dirty, move_selected_shape(s, e.pos))
 	}
@@ -280,7 +284,7 @@ wheel_button :: proc(s: ^State, e: Pointer_Button) -> raster.Rect {
 // Handles a press: symbols panel, toolbar, shape tools, select tool, or selection.
 @(private)
 press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
-	if s.drag.active || s.shape_dragging || s.drawing.kind != .Select {
+	if s.drag.active || s.shape_dragging || s.badge_dragging || s.drawing.kind != .Select {
 		return {}, .None
 	}
 	// A click elsewhere ends the current typing session.
@@ -365,9 +369,12 @@ press :: proc(s: ^State, p: Point) -> (dirty: raster.Rect, finish: Finish) {
 	return dirty, .None
 }
 
-// Handles a release: finish a shape, commit a move, or finish a selection drag.
+// Handles a release: finish a badge, shape, move or selection drag.
 @(private)
 release :: proc(s: ^State) -> (dirty: raster.Rect, finish: Finish) {
+	if s.badge_dragging {
+		return badge_finish(s), .None
+	}
 	if s.shape_dragging {
 		return finish_shape_move(s), .None
 	}
